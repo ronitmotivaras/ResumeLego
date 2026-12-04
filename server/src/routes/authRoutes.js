@@ -10,13 +10,15 @@ import {
 } from '../controllers/authController.js';
 import { protect } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
+import { verifyPasswordRateLimit } from '../middleware/rateLimit.js';
+import { passwordSchema } from '../utils/passwordValidator.js';
 
 const router = Router();
 
 const signupSchema = z.object({
   name: z.string().min(1, 'Name is required').trim(),
   email: z.string().email('Valid email is required').trim(),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: passwordSchema,
 });
 
 const loginSchema = z.object({
@@ -31,7 +33,7 @@ const updateMeSchema = z.object({
 
 const updatePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
-  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+  newPassword: passwordSchema,
 });
 
 router.post('/signup', validate(signupSchema), signup);
@@ -39,6 +41,12 @@ router.post('/login', validate(loginSchema), login);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
 router.put('/me', protect, validate(updateMeSchema), updateMe);
-router.put('/password', protect, validate(updatePasswordSchema), updatePassword);
+router.put(
+  '/password',
+  protect,
+  verifyPasswordRateLimit,
+  validate(updatePasswordSchema),
+  updatePassword
+);
 
 export default router;

@@ -5,11 +5,14 @@ import { env } from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 function setTokenCookie(res, userId) {
-  const token = jwt.sign({ userId }, env.jwtSecret, { expiresIn: '7d' });
+  const token = jwt.sign({ userId }, env.jwtSecret, {
+    expiresIn: env.jwtExpiresIn,
+  });
   res.cookie('token', token, {
     httpOnly: true,
     secure: env.nodeEnv === 'production',
-    sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
+    sameSite: 'lax',
+    path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 }
@@ -54,7 +57,8 @@ export const logout = asyncHandler(async (req, res) => {
   res.clearCookie('token', {
     httpOnly: true,
     secure: env.nodeEnv === 'production',
-    sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
+    sameSite: 'lax',
+    path: '/',
   });
   res.json({ message: 'Logged out' });
 });
@@ -73,11 +77,14 @@ export const updateMe = asyncHandler(async (req, res) => {
   const { name, email } = req.body;
 
   const existing = await User.findOne({
-    email,
+    email: email.toLowerCase(),
     _id: { $ne: req.user._id },
   });
   if (existing) {
-    return res.status(400).json({ message: 'Email is already in use' });
+    return res.status(400).json({
+      message: 'This email is already in use',
+      errors: { email: 'This email is already in use' },
+    });
   }
 
   const user = await User.findByIdAndUpdate(
@@ -101,7 +108,10 @@ export const updatePassword = asyncHandler(async (req, res) => {
 
   const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
   if (!isMatch) {
-    return res.status(400).json({ message: 'Current password is incorrect' });
+    return res.status(400).json({
+      message: 'Current password is incorrect',
+      errors: { currentPassword: 'Current password is incorrect' },
+    });
   }
 
   user.passwordHash = await bcrypt.hash(newPassword, 10);

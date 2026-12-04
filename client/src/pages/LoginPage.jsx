@@ -29,7 +29,7 @@ export default function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder="Enter email"
           />
           <Input
             label="Password"
@@ -37,7 +37,7 @@ export default function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
+            placeholder="Enter password"
           />
           <Button type="submit" className="w-full" disabled={isLoggingIn}>
             {isLoggingIn ? 'Signing in...' : 'Sign in'}

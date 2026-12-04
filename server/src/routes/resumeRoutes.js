@@ -11,6 +11,7 @@ import {
   permanentDeleteResume,
   emptyTrash,
   duplicateResume,
+  exportResumePdf,
 } from '../controllers/resumeController.js';
 import { protect } from '../middleware/auth.js';
 
@@ -28,5 +29,6 @@ router.delete('/:id', deleteResume);
 router.patch('/:id/restore', restoreResume);
 router.delete('/:id/permanent', permanentDeleteResume);
 router.post('/:id/duplicate', duplicateResume);
+router.post('/:id/pdf', exportResumePdf);
 
 export default router;

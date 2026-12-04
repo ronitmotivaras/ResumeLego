@@ -6,6 +6,7 @@ import Project from '../models/Project.js';
 import Experience from '../models/Experience.js';
 import Education from '../models/Education.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { generatePdf } from '../services/pdfService.js';
 
 function createDefaultSections() {
   return [
@@ -176,4 +177,35 @@ export const duplicateResume = asyncHandler(async (req, res) => {
   });
 
   res.status(201).json(copy);
+});
+
+export const exportResumePdf = asyncHandler(async (req, res) => {
+  const resume = await Resume.findOne({
+    _id: req.params.id,
+    userId: req.user._id,
+    deletedAt: null,
+  }).lean();
+
+  if (!resume) {
+    return res.status(404).json({ message: 'Resume not found' });
+  }
+
+  const { html } = req.body || {};
+  if (!html || typeof html !== 'string') {
+    return res.status(400).json({ message: 'HTML content is required' });
+  }
+
+  const safeTitle =
+    (resume.title || 'resume')
+      .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+      .trim() || 'resume';
+
+  const pdfBuffer = await generatePdf(html);
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${safeTitle}.pdf"`
+  );
+  res.send(pdfBuffer);
 });

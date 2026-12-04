@@ -1,6 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Navigate,
+} from 'react-router-dom';
 import ProtectedRoute from './features/auth/ProtectedRoute';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
@@ -25,47 +29,45 @@ const queryClient = new QueryClient({
   },
 });
 
+const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/signup', element: <SignupPage /> },
+  {
+    path: '/',
+    element: (
+      <ProtectedRoute>
+        <Layout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: 'personal-details', element: <ProfilePage /> },
+      { path: 'profile', element: <Navigate to="/personal-details" replace /> },
+      { path: 'skills', element: <SkillsPage /> },
+      { path: 'skill-groups', element: <SkillGroupsPage /> },
+      { path: 'projects', element: <ProjectsPage /> },
+      { path: 'experience', element: <ExperiencePage /> },
+      { path: 'education', element: <EducationPage /> },
+      { path: 'account', element: <AccountPage /> },
+      { path: 'trash', element: <TrashPage /> },
+    ],
+  },
+  {
+    path: '/resumes/:id',
+    element: (
+      <ProtectedRoute>
+        <ResumeEditorPage />
+      </ProtectedRoute>
+    ),
+  },
+  { path: '*', element: <Navigate to="/" replace /> },
+]);
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<DashboardPage />} />
-            <Route path="personal-details" element={<ProfilePage />} />
-            <Route path="profile" element={<Navigate to="/personal-details" replace />} />
-            <Route path="skills" element={<SkillsPage />} />
-            <Route path="skill-groups" element={<SkillGroupsPage />} />
-            <Route path="projects" element={<ProjectsPage />} />
-            <Route path="experience" element={<ExperiencePage />} />
-            <Route path="education" element={<EducationPage />} />
-            <Route path="account" element={<AccountPage />} />
-            <Route path="trash" element={<TrashPage />} />
-          </Route>
-
-          <Route
-            path="/resumes/:id"
-            element={
-              <ProtectedRoute>
-                <ResumeEditorPage />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        <Toaster position="top-right" />
-      </BrowserRouter>
+      <RouterProvider router={router} />
+      <Toaster position="top-right" />
     </QueryClientProvider>
   );
 }

@@ -121,7 +121,7 @@ function AddableSectionPanel({
   );
 }
 
-export default function SectionConfigPanel({ libraries }) {
+export default function SectionConfigPanel({ libraries, onOpenPersonalDetails }) {
   const { resume, selectedSectionId, updateSectionConfig } = useEditorStore();
 
   if (!resume) return null;
@@ -152,12 +152,16 @@ export default function SectionConfigPanel({ libraries }) {
         <div>
           <h3 className="text-sm font-semibold text-slate-900">{section.title}</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Pulls from{' '}
-            <Link to="/personal-details" className="underline text-slate-800">
-              Personal Details
-            </Link>
-            . Choose which fields to show on this resume.
+            Choose which fields to show on this resume.
           </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-2"
+            onClick={onOpenPersonalDetails}
+          >
+            Edit personal details
+          </Button>
         </div>
         <div className="space-y-1.5 bg-white border border-slate-200 rounded-lg p-3">
           {fields.map(({ key, label }) => (
@@ -188,12 +192,16 @@ export default function SectionConfigPanel({ libraries }) {
         <div>
           <h3 className="text-sm font-semibold text-slate-900">{section.title}</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Uses your{' '}
-            <Link to="/personal-details" className="underline text-slate-800">
-              Personal Details
-            </Link>{' '}
-            summary by default. Optionally override it for this resume only.
+            Uses your Personal Details summary by default. Optionally override it for this resume only.
           </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-2"
+            onClick={onOpenPersonalDetails}
+          >
+            Edit personal details
+          </Button>
         </div>
         <textarea
           rows={6}

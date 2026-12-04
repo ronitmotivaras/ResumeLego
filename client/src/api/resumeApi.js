@@ -13,4 +13,8 @@ export const resumeApi = {
   emptyTrash: () => api.delete('/resumes/trash/empty').then((r) => r.data),
   duplicate: (id, title) =>
     api.post(`/resumes/${id}/duplicate`, { title }).then((r) => r.data),
+  exportPdf: (id, html) =>
+    api
+      .post(`/resumes/${id}/pdf`, { html }, { responseType: 'blob' })
+      .then((r) => r.data),
 };

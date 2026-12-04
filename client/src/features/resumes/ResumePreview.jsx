@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+
+const A4_WIDTH_PX = 794; // 210mm at 96dpi
 
 function fontCss(f) {
   if (!f) return {};
@@ -11,6 +14,22 @@ function fontCss(f) {
 
 export default function ResumePreview({ libraries }) {
   const { resume, selectedSectionId } = useEditorStore();
+  const containerRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateScale = () => {
+      const available = el.clientWidth - 24;
+      setScale(Math.min(1, Math.max(0.3, available / A4_WIDTH_PX)));
+    };
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   if (!resume || !libraries) return null;
 
   const { profile = {}, skillGroups = [], projects = [], experience = [], education = [] } =
@@ -39,20 +58,29 @@ export default function ResumePreview({ libraries }) {
     marginBottom: '6px',
     textTransform: 'uppercase',
     letterSpacing: '0.04em',
+    breakAfter: 'avoid',
   };
 
   return (
-    <div
-      id="resume-preview-sheet"
-      className="bg-white text-slate-900 shadow-lg mx-auto"
-      style={{
-        width: '210mm',
-        minHeight: '297mm',
-        padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
-        lineHeight: theme.lineHeight || 1.35,
-        ...fontCss(fonts.body),
-      }}
-    >
+    <div ref={containerRef} className="w-full flex justify-center">
+      <div
+        style={{
+          transform: `scale(${scale})`,
+          transformOrigin: 'top center',
+          width: '210mm',
+        }}
+      >
+        <div
+          id="resume-preview-sheet"
+          className="bg-white text-slate-900 shadow-lg"
+          style={{
+            width: '210mm',
+            minHeight: '297mm',
+            padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+            lineHeight: theme.lineHeight || 1.35,
+            ...fontCss(fonts.body),
+          }}
+        >
       {visibleSections.map((sec) => {
         const cfg = sec.config || {};
 
@@ -319,6 +347,8 @@ export default function ResumePreview({ libraries }) {
 
         return null;
       })}
+        </div>
+      </div>
     </div>
   );
 }

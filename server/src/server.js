@@ -2,6 +2,7 @@ import app from './app.js';
 import { connectDB } from './config/db.js';
 import { env } from './config/env.js';
 import { cleanupOldTrash } from './controllers/resumeController.js';
+import { closePdfBrowser } from './services/pdfService.js';
 
 async function startServer() {
   try {
@@ -18,3 +19,11 @@ async function startServer() {
 }
 
 startServer();
+
+const shutdown = async () => {
+  await closePdfBrowser();
+  process.exit(0);
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../features/auth/useAuth';
+import {
+  getPasswordRules,
+  sanitizePasswordInput,
+  validatePassword,
+} from '../utils/passwordValidator';
 import Input from '../components/Input';
+import PasswordInput from '../components/PasswordInput';
 import Button from '../components/Button';
 
 export default function SignupPage() {
@@ -9,9 +15,16 @@ export default function SignupPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const err = validatePassword(password);
+    if (err) {
+      setPasswordError(err);
+      return;
+    }
+    setPasswordError('');
     signup({ name, email, password });
   };
 
@@ -23,14 +36,14 @@ export default function SignupPage() {
           Store your career blocks once, assemble resumes in seconds.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           <Input
             label="Full Name"
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Jane Doe"
+            placeholder="Enter full name"
           />
           <Input
             label="Email"
@@ -38,16 +51,19 @@ export default function SignupPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder="Enter email"
           />
-          <Input
+          <PasswordInput
             label="Password"
-            type="password"
-            required
-            minLength={6}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 6 characters"
+            error={passwordError}
+            showRules
+            rules={getPasswordRules(password)}
+            onChange={(e) => {
+              setPassword(sanitizePasswordInput(e.target.value));
+              if (passwordError) setPasswordError('');
+            }}
+            placeholder="Enter password"
           />
           <Button type="submit" className="w-full" disabled={isSigningUp}>
             {isSigningUp ? 'Creating account...' : 'Create account'}

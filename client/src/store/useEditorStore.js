@@ -1,7 +1,30 @@
 import { create } from 'zustand';
 import { moveItem } from '../utils/reorder';
 
+function pickComparable(r) {
+  if (!r) return null;
+  return {
+    title: r.title,
+    templateId: r.templateId,
+    sections: r.sections,
+    theme: r.theme,
+  };
+}
+
+function isSameResume(a, b) {
+  if (!a || !b) return true;
+  return JSON.stringify(pickComparable(a)) === JSON.stringify(pickComparable(b));
+}
+
+function withDirty(state, nextResume) {
+  return {
+    resume: nextResume,
+    isDirty: !isSameResume(state.savedResume, nextResume),
+  };
+}
+
 export const useEditorStore = create((set) => ({
+  savedResume: null,
   resume: null,
   selectedSectionId: null,
   activeTab: 'content',
@@ -9,26 +32,42 @@ export const useEditorStore = create((set) => ({
 
   setResume: (resume) =>
     set({
-      resume,
+      savedResume: resume ? structuredClone(resume) : null,
+      resume: resume ? structuredClone(resume) : null,
       selectedSectionId: resume?.sections?.[0]?.id || null,
       isDirty: false,
     }),
 
   setActiveTab: (activeTab) => set({ activeTab }),
   selectSection: (selectedSectionId) => set({ selectedSectionId }),
-  markSaved: () => set({ isDirty: false }),
+
+  markSaved: (updated) =>
+    set((state) => {
+      const next = updated ? structuredClone(updated) : structuredClone(state.resume);
+      return {
+        savedResume: next,
+        resume: next ? structuredClone(next) : null,
+        isDirty: false,
+      };
+    }),
+
+  discardChanges: () =>
+    set((state) => ({
+      resume: state.savedResume ? structuredClone(state.savedResume) : null,
+      isDirty: false,
+    })),
 
   setTitle: (title) =>
-    set((state) => ({
-      resume: state.resume ? { ...state.resume, title } : null,
-      isDirty: true,
-    })),
+    set((state) => {
+      if (!state.resume) return state;
+      return withDirty(state, { ...state.resume, title });
+    }),
 
   setTemplateId: (templateId) =>
-    set((state) => ({
-      resume: state.resume ? { ...state.resume, templateId } : null,
-      isDirty: true,
-    })),
+    set((state) => {
+      if (!state.resume) return state;
+      return withDirty(state, { ...state.resume, templateId });
+    }),
 
   moveSection: (index, direction) =>
     set((state) => {
@@ -38,10 +77,7 @@ export const useEditorStore = create((set) => ({
         ...sec,
         order: idx,
       }));
-      return {
-        resume: { ...state.resume, sections: moved },
-        isDirty: true,
-      };
+      return withDirty(state, { ...state.resume, sections: moved });
     }),
 
   toggleSectionVisibility: (id) =>
@@ -50,10 +86,7 @@ export const useEditorStore = create((set) => ({
       const sections = state.resume.sections.map((s) =>
         s.id === id ? { ...s, visible: !s.visible } : s
       );
-      return {
-        resume: { ...state.resume, sections },
-        isDirty: true,
-      };
+      return withDirty(state, { ...state.resume, sections });
     }),
 
   renameSection: (id, title) =>
@@ -62,10 +95,7 @@ export const useEditorStore = create((set) => ({
       const sections = state.resume.sections.map((s) =>
         s.id === id ? { ...s, title } : s
       );
-      return {
-        resume: { ...state.resume, sections },
-        isDirty: true,
-      };
+      return withDirty(state, { ...state.resume, sections });
     }),
 
   addCustomSection: (title = 'Custom Section') =>
@@ -81,12 +111,11 @@ export const useEditorStore = create((set) => ({
         config: { content: '' },
       };
       return {
-        resume: {
+        ...withDirty(state, {
           ...state.resume,
           sections: [...state.resume.sections, newSec],
-        },
+        }),
         selectedSectionId: id,
-        isDirty: true,
       };
     }),
 
@@ -97,12 +126,11 @@ export const useEditorStore = create((set) => ({
         .filter((s) => s.id !== id)
         .map((s, idx) => ({ ...s, order: idx }));
       return {
-        resume: { ...state.resume, sections },
+        ...withDirty(state, { ...state.resume, sections }),
         selectedSectionId:
           state.selectedSectionId === id
             ? sections[0]?.id || null
             : state.selectedSectionId,
-        isDirty: true,
       };
     }),
 
@@ -112,21 +140,15 @@ export const useEditorStore = create((set) => ({
       const sections = state.resume.sections.map((s) =>
         s.id === id ? { ...s, config: { ...s.config, ...configPatch } } : s
       );
-      return {
-        resume: { ...state.resume, sections },
-        isDirty: true,
-      };
+      return withDirty(state, { ...state.resume, sections });
     }),
 
   updateTheme: (themePatch) =>
     set((state) => {
       if (!state.resume) return state;
-      return {
-        resume: {
-          ...state.resume,
-          theme: { ...state.resume.theme, ...themePatch },
-        },
-        isDirty: true,
-      };
+      return withDirty(state, {
+        ...state.resume,
+        theme: { ...state.resume.theme, ...themePatch },
+      });
     }),
 }));

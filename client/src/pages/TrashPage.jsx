@@ -1,21 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { resumeApi } from '../api/resumeApi';
+import { formatLastEdited, formatFullDateTime } from '../utils/formatLastEdited';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
-
-function formatTimeAgo(dateStr) {
-  const diffMs = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 function getDaysLeft(dateStr) {
   const diffDays = Math.floor(
@@ -28,6 +18,12 @@ export default function TrashPage() {
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => setTick((t) => t + 1), 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   const { data: resumes = [], isLoading } = useQuery({
     queryKey: ['resumes-trash'],
@@ -97,8 +93,11 @@ export default function TrashPage() {
             >
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">{r.title}</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Deleted {formatTimeAgo(r.deletedAt)} · {getDaysLeft(r.deletedAt)} days left
+                <p
+                  className="text-xs text-slate-500 mt-0.5"
+                  title={formatFullDateTime(r.deletedAt)}
+                >
+                  {formatLastEdited(r.deletedAt, 'Deleted')} · {getDaysLeft(r.deletedAt)} days left
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">

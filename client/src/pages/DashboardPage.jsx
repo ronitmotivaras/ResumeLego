@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Copy, Trash2, Pencil, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { resumeApi } from '../api/resumeApi';
+import { formatLastEdited, formatFullDateTime } from '../utils/formatLastEdited';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import Modal from '../components/Modal';
@@ -15,19 +16,43 @@ export default function DashboardPage() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
+  const [createError, setCreateError] = useState('');
+  const createInputRef = useRef(null);
   const [renaming, setRenaming] = useState(null);
   const [renameTitle, setRenameTitle] = useState('');
+  const [renameError, setRenameError] = useState('');
+  const renameInputRef = useRef(null);
 
   const [copyTarget, setCopyTarget] = useState(null);
   const [copyTitle, setCopyTitle] = useState('');
+  const [copyError, setCopyError] = useState('');
   const copyInputRef = useRef(null);
 
   const [trashTarget, setTrashTarget] = useState(null);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => setTick((t) => t + 1), 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   const { data: resumes = [], isLoading } = useQuery({
     queryKey: ['resumes'],
     queryFn: resumeApi.getAll,
   });
+
+  useEffect(() => {
+    if (isCreateOpen && createInputRef.current) {
+      createInputRef.current.focus();
+    }
+  }, [isCreateOpen]);
+
+  useEffect(() => {
+    if (renaming && renameInputRef.current) {
+      renameInputRef.current.focus();
+      renameInputRef.current.select();
+    }
+  }, [renaming]);
 
   useEffect(() => {
     if (copyTarget && copyInputRef.current) {
@@ -107,23 +132,39 @@ export default function DashboardPage() {
 
   const handleCreate = (e) => {
     e.preventDefault();
-    createMutation.mutate({ title: newTitle.trim() || 'Untitled Resume' });
+    if (!newTitle.trim()) {
+      setCreateError('Please enter a name');
+      return;
+    }
+    setCreateError('');
+    createMutation.mutate({ title: newTitle.trim() });
   };
 
   const handleRename = (e) => {
     e.preventDefault();
     if (!renaming) return;
+    if (!renameTitle.trim()) {
+      setRenameError('Please enter a name');
+      return;
+    }
+    setRenameError('');
     renameMutation.mutate({ id: renaming._id, title: renameTitle.trim() });
   };
 
   const openCopyModal = (r) => {
     setCopyTarget(r);
     setCopyTitle(`${r.title} (Copy)`);
+    setCopyError('');
   };
 
   const handleCopy = (e) => {
     e.preventDefault();
-    if (!copyTarget || !copyTitle.trim()) return;
+    if (!copyTarget) return;
+    if (!copyTitle.trim()) {
+      setCopyError('Please enter a name');
+      return;
+    }
+    setCopyError('');
     duplicateMutation.mutate({ id: copyTarget._id, title: copyTitle.trim() });
   };
 
@@ -161,27 +202,31 @@ export default function DashboardPage() {
               key={r._id}
               className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between hover:border-slate-300 transition-colors"
             >
-              <div
-                onClick={() => navigate(`/resumes/${r._id}`)}
-                className="cursor-pointer"
-              >
+              <div>
                 <div className="flex items-center gap-2 text-slate-900 font-semibold">
                   <FileText className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span className="truncate">{r.title}</span>
+                  <Link
+                    to={`/resumes/${r._id}`}
+                    className="truncate hover:underline focus:outline-none focus:ring-2 focus:ring-slate-900 rounded"
+                  >
+                    {r.title}
+                  </Link>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  Last edited {new Date(r.updatedAt).toLocaleDateString()}
+                <p
+                  className="mt-2 text-xs text-slate-500"
+                  title={formatFullDateTime(r.updatedAt)}
+                >
+                  {formatLastEdited(r.updatedAt)}
                 </p>
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => navigate(`/resumes/${r._id}`)}
+                <Link
+                  to={`/resumes/${r._id}`}
+                  className="inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-slate-400 bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 text-xs px-2.5 py-1.5"
                 >
                   Open Editor
-                </Button>
+                </Link>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -219,19 +264,32 @@ export default function DashboardPage() {
 
       <Modal
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => {
+          setIsCreateOpen(false);
+          setCreateError('');
+        }}
         title="New Resume"
       >
-        <form onSubmit={handleCreate} className="space-y-4">
+        <form onSubmit={handleCreate} noValidate className="space-y-4">
           <Input
+            ref={createInputRef}
             label="Resume Title"
-            required
             value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
+            error={createError}
+            onChange={(e) => {
+              setNewTitle(e.target.value);
+              if (createError) setCreateError('');
+            }}
             placeholder="e.g. AI Engineer Resume"
           />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setIsCreateOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setIsCreateOpen(false);
+                setCreateError('');
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>
@@ -243,18 +301,31 @@ export default function DashboardPage() {
 
       <Modal
         isOpen={Boolean(renaming)}
-        onClose={() => setRenaming(null)}
+        onClose={() => {
+          setRenaming(null);
+          setRenameError('');
+        }}
         title="Rename Resume"
       >
-        <form onSubmit={handleRename} className="space-y-4">
+        <form onSubmit={handleRename} noValidate className="space-y-4">
           <Input
+            ref={renameInputRef}
             label="Resume Title"
-            required
             value={renameTitle}
-            onChange={(e) => setRenameTitle(e.target.value)}
+            error={renameError}
+            onChange={(e) => {
+              setRenameTitle(e.target.value);
+              if (renameError) setRenameError('');
+            }}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRenaming(null)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setRenaming(null);
+                setRenameError('');
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={renameMutation.isPending}>
@@ -266,31 +337,37 @@ export default function DashboardPage() {
 
       <Modal
         isOpen={Boolean(copyTarget)}
-        onClose={() => setCopyTarget(null)}
+        onClose={() => {
+          setCopyTarget(null);
+          setCopyError('');
+        }}
         title="Copy resume"
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleCopy} className="space-y-4">
-          <div className="space-y-1">
-            <label className="block text-sm font-medium text-slate-700">
-              New name
-            </label>
-            <input
-              ref={copyInputRef}
-              type="text"
-              required
-              value={copyTitle}
-              onChange={(e) => setCopyTitle(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            />
-          </div>
+        <form onSubmit={handleCopy} noValidate className="space-y-4">
+          <Input
+            ref={copyInputRef}
+            label="New name"
+            value={copyTitle}
+            error={copyError}
+            onChange={(e) => {
+              setCopyTitle(e.target.value);
+              if (copyError) setCopyError('');
+            }}
+          />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setCopyTarget(null)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setCopyTarget(null);
+                setCopyError('');
+              }}
+            >
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={!copyTitle.trim() || duplicateMutation.isPending}
+              disabled={duplicateMutation.isPending}
             >
               {duplicateMutation.isPending ? 'Copying...' : 'Copy'}
             </Button>
