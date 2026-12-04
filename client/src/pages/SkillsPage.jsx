@@ -7,9 +7,12 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
+import SkillGroupsPage from './SkillGroupsPage';
 
 export default function SkillsPage() {
   const queryClient = useQueryClient();
+  const [subTab, setSubTab] = useState('skills');
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -83,6 +86,36 @@ export default function SkillsPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
+      <LibraryBreadcrumb current="Skills" />
+      <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 mb-5">
+        <button
+          type="button"
+          onClick={() => setSubTab('skills')}
+          className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+            subTab === 'skills'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Skills
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('groups')}
+          className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+            subTab === 'groups'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Groups
+        </button>
+      </div>
+
+      {subTab === 'groups' ? (
+        <SkillGroupsPage embedded />
+      ) : (
+        <>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Skills</h1>
@@ -147,13 +180,13 @@ export default function SkillsPage() {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. PyTorch, React, Docker"
+            placeholder="Enter skill name"
           />
           <Input
             label="Category (optional)"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            placeholder="e.g. AI/ML, Frontend, DevOps"
+            placeholder="Enter category"
           />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={closeModal}>
@@ -179,6 +212,8 @@ export default function SkillsPage() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
+        </>
+      )}
     </div>
   );
 }

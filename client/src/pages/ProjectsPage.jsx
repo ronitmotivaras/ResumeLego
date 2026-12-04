@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { projectsApi } from '../api/libraryApi';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
 const emptyForm = {
   title: '',
   description: '',
-  bulletsText: '',
+  bullets: [''],
   techStackText: '',
   liveLink: '',
   githubLink: '',
@@ -25,11 +26,59 @@ export default function ProjectsPage() {
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const bulletInputRefs = useRef([]);
+  const shouldFocusLastRef = useRef(false);
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [orderedIds, setOrderedIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('projects-order') || '[]');
+    } catch {
+      return [];
+    }
+  });
 
   const { data: projects = [], isLoading } = useQuery({
     queryKey: ['projects'],
     queryFn: projectsApi.getAll,
   });
+
+  useEffect(() => {
+    if (projects.length === 0) return;
+    setOrderedIds((prev) => {
+      const existing = new Set(projects.map((p) => p._id));
+      const kept = prev.filter((id) => existing.has(id));
+      const added = projects.map((p) => p._id).filter((id) => !kept.includes(id));
+      return [...kept, ...added];
+    });
+  }, [projects]);
+
+  const orderedProjects = useMemo(() => {
+    if (orderedIds.length === 0) return projects;
+    const map = new Map(projects.map((p) => [p._id, p]));
+    const sorted = orderedIds.map((id) => map.get(id)).filter(Boolean);
+    const remaining = projects.filter((p) => !orderedIds.includes(p._id));
+    return [...sorted, ...remaining];
+  }, [projects, orderedIds]);
+
+  const handleDrop = (targetId) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const currentOrder = orderedProjects.map((p) => p._id);
+    const fromIdx = currentOrder.indexOf(draggedId);
+    const toIdx = currentOrder.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...currentOrder];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setOrderedIds(next);
+    localStorage.setItem('projects-order', JSON.stringify(next));
+    setDraggedId(null);
+    setDragOverId(null);
+  };
 
   const createMutation = useMutation({
     mutationFn: projectsApi.create,
@@ -72,7 +121,7 @@ export default function ProjectsPage() {
     setForm({
       title: p.title || '',
       description: p.description || '',
-      bulletsText: (p.bullets || []).join('\n'),
+      bullets: p.bullets?.length > 0 ? p.bullets : [''],
       techStackText: (p.techStack || []).join(', '),
       liveLink: p.liveLink || '',
       githubLink: p.githubLink || '',
@@ -90,15 +139,39 @@ export default function ProjectsPage() {
   const handleChange = (field) => (e) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
+  const handleBulletChange = (idx, value) => {
+    setForm((prev) => ({
+      ...prev,
+      bullets: prev.bullets.map((b, i) => (i === idx ? value : b)),
+    }));
+  };
+
+  const addBulletField = () => {
+    shouldFocusLastRef.current = true;
+    setForm((prev) => ({ ...prev, bullets: [...prev.bullets, ''] }));
+  };
+
+  const removeBulletField = (idx) => {
+    setForm((prev) => ({
+      ...prev,
+      bullets: prev.bullets.filter((_, i) => i !== idx),
+    }));
+  };
+
+  useEffect(() => {
+    if (shouldFocusLastRef.current) {
+      shouldFocusLastRef.current = false;
+      const lastInput = bulletInputRefs.current[form.bullets.length - 1];
+      if (lastInput) lastInput.focus();
+    }
+  }, [form.bullets.length]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const payload = {
       title: form.title,
       description: form.description,
-      bullets: form.bulletsText
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      bullets: form.bullets.map((s) => s.trim()).filter(Boolean),
       techStack: form.techStackText
         .split(',')
         .map((s) => s.trim())
@@ -118,6 +191,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
+      <LibraryBreadcrumb current="Projects" />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Projects</h1>
@@ -139,19 +213,39 @@ export default function ProjectsPage() {
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          {projects.map((p) => (
+          {orderedProjects.map((p) => (
             <div
               key={p._id}
-              className="bg-white rounded-xl border border-slate-200 p-5"
+              draggable
+              onDragStart={() => setDraggedId(p._id)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOverId !== p._id) setDragOverId(p._id);
+              }}
+              onDrop={() => handleDrop(p._id)}
+              onDragEnd={() => {
+                setDraggedId(null);
+                setDragOverId(null);
+              }}
+              className={`bg-white rounded-xl border p-5 transition-all cursor-grab active:cursor-grabbing ${
+                draggedId === p._id
+                  ? 'opacity-50 border-slate-300'
+                  : dragOverId === p._id
+                    ? 'border-slate-900 ring-1 ring-slate-900'
+                    : 'border-slate-200'
+              }`}
             >
               <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">
-                    {p.title}
-                  </h2>
-                  {p.description && (
-                    <p className="mt-1 text-sm text-slate-600">{p.description}</p>
-                  )}
+                <div className="flex items-start gap-2">
+                  <GripVertical className="h-4 w-4 text-slate-400 shrink-0 mt-1" />
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900">
+                      {p.title}
+                    </h2>
+                    {p.description && (
+                      <p className="mt-1 text-sm text-slate-600">{p.description}</p>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
@@ -199,56 +293,77 @@ export default function ProjectsPage() {
             required
             value={form.title}
             onChange={handleChange('title')}
-            placeholder="e.g. ResumeLego"
+            placeholder="Enter project title"
           />
           <Input
             label="Short Description"
             value={form.description}
             onChange={handleChange('description')}
-            placeholder="One-line summary of what it does"
+            placeholder="Enter short description"
           />
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="block text-sm font-medium text-slate-700">
-              Bullet Points (one per line)
+              Bullet Points
             </label>
-            <textarea
-              rows={4}
-              value={form.bulletsText}
-              onChange={handleChange('bulletsText')}
-              placeholder="Built REST API with Express & MongoDB&#10;Implemented live A4 resume preview"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            />
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+              {form.bullets.map((bullet, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    ref={(el) => {
+                      bulletInputRefs.current[idx] = el;
+                    }}
+                    type="text"
+                    value={bullet}
+                    onChange={(e) => handleBulletChange(idx, e.target.value)}
+                    placeholder="Enter bullet point"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeBulletField(idx)}
+                    aria-label="Remove bullet"
+                    className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <Button type="button" variant="secondary" size="sm" onClick={addBulletField}>
+              <Plus className="h-3.5 w-3.5" />
+              Add bullet
+            </Button>
           </div>
           <Input
-            label="Tech Stack (comma separated)"
+            label="Tech Stack"
             value={form.techStackText}
             onChange={handleChange('techStackText')}
-            placeholder="React, Node.js, MongoDB, Tailwind CSS"
+            placeholder="Enter tech stack"
           />
           <div className="grid grid-cols-2 gap-4">
             <Input
-              label="Start Date"
-              value={form.startDate}
-              onChange={handleChange('startDate')}
-              placeholder="Jan 2025"
-            />
-            <Input
-              label="End Date"
-              value={form.endDate}
-              onChange={handleChange('endDate')}
-              placeholder="Present"
+              label="GitHub Link"
+              value={form.githubLink}
+              onChange={handleChange('githubLink')}
+              placeholder="Enter GitHub link"
             />
             <Input
               label="Live Link"
               value={form.liveLink}
               onChange={handleChange('liveLink')}
-              placeholder="https://..."
+              placeholder="Enter live link"
             />
             <Input
-              label="GitHub Link"
-              value={form.githubLink}
-              onChange={handleChange('githubLink')}
-              placeholder="https://github.com/..."
+              label="Start Month"
+              type="month"
+              value={form.startDate}
+              onChange={handleChange('startDate')}
+            />
+            <Input
+              label="End Month"
+              type="month"
+              value={form.endDate}
+              onChange={handleChange('endDate')}
             />
           </div>
           <div className="flex justify-end gap-2">

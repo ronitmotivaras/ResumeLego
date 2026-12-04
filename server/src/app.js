@@ -10,6 +10,9 @@ import projectRoutes from './routes/projectRoutes.js';
 import experienceRoutes from './routes/experienceRoutes.js';
 import educationRoutes from './routes/educationRoutes.js';
 import resumeRoutes from './routes/resumeRoutes.js';
+import collectionRoutes from './routes/collectionRoutes.js';
+import summaryRoutes from './routes/summaryRoutes.js';
+import libraryRoutes from './routes/libraryRoutes.js';
 
 const app = express();
 
@@ -34,6 +37,9 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/experience', experienceRoutes);
 app.use('/api/education', educationRoutes);
 app.use('/api/resumes', resumeRoutes);
+app.use('/api/collections', collectionRoutes);
+app.use('/api/summaries', summaryRoutes);
+app.use('/api/library', libraryRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });

@@ -5,6 +5,9 @@ import SkillGroup from '../models/SkillGroup.js';
 import Project from '../models/Project.js';
 import Experience from '../models/Experience.js';
 import Education from '../models/Education.js';
+import Collection from '../models/Collection.js';
+import CollectionItem from '../models/CollectionItem.js';
+import Summary from '../models/Summary.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generatePdf } from '../services/pdfService.js';
 
@@ -79,22 +82,29 @@ export const getResumeFull = asyncHandler(async (req, res) => {
     return res.status(404).json({ message: 'Resume not found' });
   }
 
-  const [profile, skillGroups, projects, experience, education] = await Promise.all([
-    Profile.findOne({ userId: req.user._id }).lean(),
-    SkillGroup.find({ userId: req.user._id }).populate('skillIds').lean(),
-    Project.find({ userId: req.user._id }).lean(),
-    Experience.find({ userId: req.user._id }).lean(),
-    Education.find({ userId: req.user._id }).lean(),
-  ]);
+  const [profile, summaries, skillGroups, projects, experience, education, collections, collectionItems] =
+    await Promise.all([
+      Profile.findOne({ userId: req.user._id }).lean(),
+      Summary.find({ userId: req.user._id }).lean(),
+      SkillGroup.find({ userId: req.user._id }).populate('skillIds').lean(),
+      Project.find({ userId: req.user._id }).lean(),
+      Experience.find({ userId: req.user._id }).lean(),
+      Education.find({ userId: req.user._id }).lean(),
+      Collection.find({ userId: req.user._id }).lean(),
+      CollectionItem.find({ userId: req.user._id }).lean(),
+    ]);
 
   res.json({
     resume,
     libraries: {
       profile: profile || {},
+      summaries,
       skillGroups,
       projects,
       experience,
       education,
+      collections,
+      collectionItems,
     },
   });
 });

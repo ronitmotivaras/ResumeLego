@@ -263,7 +263,10 @@ export default function ResumeEditorPage() {
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <SectionListPanel onSelectSection={scrollToPreviewSection} />
+          <SectionListPanel
+            onSelectSection={scrollToPreviewSection}
+            collections={data?.libraries?.collections || []}
+          />
         </aside>
 
         <section className="w-80 bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 overflow-hidden">

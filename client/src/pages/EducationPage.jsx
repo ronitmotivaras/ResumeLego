@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { educationApi } from '../api/libraryApi';
+import { formatMonth } from '../utils/formatMonth';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
 const emptyForm = {
   institution: '',
@@ -28,6 +30,19 @@ export default function EducationPage() {
     queryKey: ['education'],
     queryFn: educationApi.getAll,
   });
+
+  const sortedItems = useMemo(() => {
+    const parseDate = (d) => {
+      if (!d) return 0;
+      const t = Date.parse(d);
+      return Number.isNaN(t) ? 0 : t;
+    };
+    return [...items].sort((a, b) => {
+      const endDiff = parseDate(b.endDate) - parseDate(a.endDate);
+      if (endDiff !== 0) return endDiff;
+      return parseDate(b.startDate) - parseDate(a.startDate);
+    });
+  }, [items]);
 
   const createMutation = useMutation({
     mutationFn: educationApi.create,
@@ -97,6 +112,7 @@ export default function EducationPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
+      <LibraryBreadcrumb current="Education" />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Education</h1>
@@ -118,7 +134,7 @@ export default function EducationPage() {
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          {items.map((item) => (
+          {sortedItems.map((item) => (
             <div
               key={item._id}
               className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-4"
@@ -132,8 +148,8 @@ export default function EducationPage() {
                 <p className="text-xs text-slate-500 mt-1">
                   {[
                     item.startDate && item.endDate
-                      ? `${item.startDate} – ${item.endDate}`
-                      : item.endDate || item.startDate,
+                      ? `${formatMonth(item.startDate)} – ${formatMonth(item.endDate)}`
+                      : formatMonth(item.endDate || item.startDate),
                     item.grade ? `Grade: ${item.grade}` : '',
                   ]
                     .filter(Boolean)
@@ -172,7 +188,7 @@ export default function EducationPage() {
             required
             value={form.institution}
             onChange={handleChange('institution')}
-            placeholder="Stanford University"
+            placeholder="Enter institution name"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
@@ -180,32 +196,32 @@ export default function EducationPage() {
               required
               value={form.degree}
               onChange={handleChange('degree')}
-              placeholder="B.S."
+              placeholder="Enter degree"
             />
             <Input
               label="Field of Study"
               value={form.field}
               onChange={handleChange('field')}
-              placeholder="Computer Science"
+              placeholder="Enter field of study"
             />
             <Input
-              label="Start Date"
+              label="Start Month"
+              type="month"
               value={form.startDate}
               onChange={handleChange('startDate')}
-              placeholder="2020"
             />
             <Input
-              label="End Date"
+              label="End Month"
+              type="month"
               value={form.endDate}
               onChange={handleChange('endDate')}
-              placeholder="2024"
             />
           </div>
           <Input
             label="Grade / GPA (optional)"
             value={form.grade}
             onChange={handleChange('grade')}
-            placeholder="3.9 / 4.0"
+            placeholder="Enter grade or GPA"
           />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={closeModal}>

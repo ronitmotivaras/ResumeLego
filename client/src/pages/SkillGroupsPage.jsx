@@ -1,26 +1,75 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { skillGroupsApi, skillsApi } from '../api/libraryApi';
-import { moveItem } from '../utils/reorder';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
-export default function SkillGroupsPage() {
+export default function SkillGroupsPage({ embedded = false }) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [name, setName] = useState('');
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [skillNames, setSkillNames] = useState(['']);
+  const [isSaving, setIsSaving] = useState(false);
+  const skillInputRefs = useRef([]);
+  const shouldFocusLastRef = useRef(false);
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [orderedIds, setOrderedIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('skill-groups-order') || '[]');
+    } catch {
+      return [];
+    }
+  });
 
   const { data: groups = [], isLoading } = useQuery({
     queryKey: ['skill-groups'],
     queryFn: skillGroupsApi.getAll,
   });
+
+  useEffect(() => {
+    if (groups.length === 0) return;
+    setOrderedIds((prev) => {
+      const existing = new Set(groups.map((g) => g._id));
+      const kept = prev.filter((id) => existing.has(id));
+      const added = groups.map((g) => g._id).filter((id) => !kept.includes(id));
+      return [...kept, ...added];
+    });
+  }, [groups]);
+
+  const orderedGroups = useMemo(() => {
+    if (orderedIds.length === 0) return groups;
+    const map = new Map(groups.map((g) => [g._id, g]));
+    const sorted = orderedIds.map((id) => map.get(id)).filter(Boolean);
+    const remaining = groups.filter((g) => !orderedIds.includes(g._id));
+    return [...sorted, ...remaining];
+  }, [groups, orderedIds]);
+
+  const handleDrop = (targetId) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const currentOrder = orderedGroups.map((g) => g._id);
+    const fromIdx = currentOrder.indexOf(draggedId);
+    const toIdx = currentOrder.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...currentOrder];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setOrderedIds(next);
+    localStorage.setItem('skill-groups-order', JSON.stringify(next));
+    setDraggedId(null);
+    setDragOverId(null);
+  };
 
   const { data: allSkills = [] } = useQuery({
     queryKey: ['skills'],
@@ -60,14 +109,16 @@ export default function SkillGroupsPage() {
   const openCreate = () => {
     setEditing(null);
     setName('');
-    setSelectedIds([]);
+    setSkillNames(['']);
     setIsOpen(true);
   };
 
   const openEdit = (group) => {
     setEditing(group);
     setName(group.name);
-    setSelectedIds(group.skillIds.map((s) => s._id));
+    setSkillNames(
+      group.skillIds.length > 0 ? group.skillIds.map((s) => s.name) : ['']
+    );
     setIsOpen(true);
   };
 
@@ -76,28 +127,70 @@ export default function SkillGroupsPage() {
     setEditing(null);
   };
 
-  const toggleSkill = (skillId) => {
-    setSelectedIds((prev) =>
-      prev.includes(skillId)
-        ? prev.filter((id) => id !== skillId)
-        : [...prev, skillId]
-    );
+  const handleSkillChange = (idx, value) => {
+    setSkillNames((prev) => prev.map((item, i) => (i === idx ? value : item)));
   };
 
-  const handleSubmit = (e) => {
+  const addSkillField = () => {
+    shouldFocusLastRef.current = true;
+    setSkillNames((prev) => [...prev, '']);
+  };
+
+  useEffect(() => {
+    if (shouldFocusLastRef.current) {
+      shouldFocusLastRef.current = false;
+      const lastInput = skillInputRefs.current[skillNames.length - 1];
+      if (lastInput) lastInput.focus();
+    }
+  }, [skillNames.length]);
+
+  const removeSkillField = (idx) => {
+    setSkillNames((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const payload = { name, skillIds: selectedIds };
-    if (editing) {
-      updateMutation.mutate({ id: editing._id, data: payload });
-    } else {
-      createMutation.mutate(payload);
+    const cleaned = skillNames.map((s) => s.trim()).filter(Boolean);
+    setIsSaving(true);
+    try {
+      const existingMap = new Map(
+        allSkills.map((s) => [s.name.trim().toLowerCase(), s._id])
+      );
+      const skillIds = [];
+      let createdAny = false;
+
+      for (const skillName of cleaned) {
+        const key = skillName.toLowerCase();
+        if (existingMap.has(key)) {
+          skillIds.push(existingMap.get(key));
+        } else {
+          const created = await skillsApi.create({ name: skillName });
+          existingMap.set(key, created._id);
+          skillIds.push(created._id);
+          createdAny = true;
+        }
+      }
+
+      if (createdAny) {
+        queryClient.invalidateQueries({ queryKey: ['skills'] });
+      }
+
+      const payload = { name, skillIds };
+      if (editing) {
+        updateMutation.mutate({ id: editing._id, data: payload });
+      } else {
+        createMutation.mutate(payload);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save skills');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const skillMap = new Map(allSkills.map((s) => [s._id, s]));
-
   return (
     <div className="max-w-4xl mx-auto">
+      {!embedded && <LibraryBreadcrumb current="Skill Groups" />}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Skill Groups</h1>
@@ -119,15 +212,35 @@ export default function SkillGroupsPage() {
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          {groups.map((group) => (
+          {orderedGroups.map((group) => (
             <div
               key={group._id}
-              className="bg-white rounded-xl border border-slate-200 p-5"
+              draggable
+              onDragStart={() => setDraggedId(group._id)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOverId !== group._id) setDragOverId(group._id);
+              }}
+              onDrop={() => handleDrop(group._id)}
+              onDragEnd={() => {
+                setDraggedId(null);
+                setDragOverId(null);
+              }}
+              className={`bg-white rounded-xl border p-5 transition-all cursor-grab active:cursor-grabbing ${
+                draggedId === group._id
+                  ? 'opacity-50 border-slate-300'
+                  : dragOverId === group._id
+                    ? 'border-slate-900 ring-1 ring-slate-900'
+                    : 'border-slate-200'
+              }`}
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-slate-900">
-                  {group.name}
-                </h2>
+                <div className="flex items-center gap-2">
+                  <GripVertical className="h-4 w-4 text-slate-400 shrink-0" />
+                  <h2 className="text-base font-semibold text-slate-900">
+                    {group.name}
+                  </h2>
+                </div>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -176,79 +289,42 @@ export default function SkillGroupsPage() {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. AI / Machine Learning"
+            placeholder="Enter group name"
           />
 
           <div className="space-y-2">
             <label className="block text-sm font-medium text-slate-700">
-              Select Skills
+              Skills
             </label>
-            {allSkills.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                Add skills on the Skills page first.
-              </p>
-            ) : (
-              <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-2 gap-1.5">
-                {allSkills.map((skill) => (
-                  <label
-                    key={skill._id}
-                    className="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-50 text-sm cursor-pointer"
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+              {skillNames.map((skillName, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    ref={(el) => {
+                      skillInputRefs.current[idx] = el;
+                    }}
+                    type="text"
+                    value={skillName}
+                    onChange={(e) => handleSkillChange(idx, e.target.value)}
+                    placeholder="Enter skill name"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeSkillField(idx)}
+                    aria-label="Remove skill"
+                    className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(skill._id)}
-                      onChange={() => toggleSkill(skill._id)}
-                    />
-                    <span className="truncate">{skill.name}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {selectedIds.length > 0 && (
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-slate-700">
-                Display Order
-              </label>
-              <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-44 overflow-y-auto">
-                {selectedIds.map((id, idx) => {
-                  const skill = skillMap.get(id);
-                  if (!skill) return null;
-                  return (
-                    <div
-                      key={id}
-                      className="flex items-center justify-between px-3 py-1.5 text-sm"
-                    >
-                      <span>{skill.name}</span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() =>
-                            setSelectedIds((prev) => moveItem(prev, idx, -1))
-                          }
-                          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === selectedIds.length - 1}
-                          onClick={() =>
-                            setSelectedIds((prev) => moveItem(prev, idx, 1))
-                          }
-                          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
             </div>
-          )}
+            <Button type="button" variant="secondary" size="sm" onClick={addSkillField}>
+              <Plus className="h-3.5 w-3.5" />
+              Add skill
+            </Button>
+          </div>
 
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={closeModal}>

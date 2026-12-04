@@ -17,6 +17,13 @@ const profileSchema = new mongoose.Schema(
     github: { type: String, trim: true, default: '' },
     portfolio: { type: String, trim: true, default: '' },
     summary: { type: String, trim: true, default: '' },
+    customFields: [
+      {
+        _id: false,
+        label: { type: String, trim: true, default: '' },
+        value: { type: String, trim: true, default: '' },
+      },
+    ],
   },
   { timestamps: true }
 );

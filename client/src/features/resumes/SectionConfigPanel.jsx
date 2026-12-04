@@ -187,31 +187,67 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
   }
 
   if (section.type === 'summary') {
+    const summaries = libraries?.summaries || [];
+    const selectedSummary = summaries.find((s) => s._id === cfg.summaryId);
+
     return (
       <div className="space-y-4">
-        <div>
+        <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-900">{section.title}</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Uses your Personal Details summary by default. Optionally override it for this resume only.
-          </p>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="mt-2"
-            onClick={onOpenPersonalDetails}
+          <Link
+            to="/library/summary"
+            className="text-xs font-medium text-slate-600 hover:text-slate-900 underline"
           >
-            Edit personal details
-          </Button>
+            Manage summaries
+          </Link>
         </div>
-        <textarea
-          rows={6}
-          value={cfg.summaryOverride || ''}
-          onChange={(e) =>
-            updateSectionConfig(section.id, { summaryOverride: e.target.value })
-          }
-          placeholder="Leave blank to use your default Personal Details summary..."
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-        />
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-slate-700">
+            Select saved summary
+          </label>
+          <select
+            value={cfg.summaryId || ''}
+            onChange={(e) =>
+              updateSectionConfig(section.id, {
+                summaryId: e.target.value || null,
+              })
+            }
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          >
+            <option value="">— No summary selected —</option>
+            {summaries.map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {selectedSummary ? (
+          <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
+            {selectedSummary.text}
+          </div>
+        ) : (
+          !cfg.summaryOverride?.trim() && (
+            <p className="text-xs text-slate-400">No summary selected</p>
+          )
+        )}
+
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-slate-700">
+            Edit text for this resume only (optional)
+          </label>
+          <textarea
+            rows={4}
+            value={cfg.summaryOverride || ''}
+            onChange={(e) =>
+              updateSectionConfig(section.id, { summaryOverride: e.target.value })
+            }
+            placeholder="Leave blank to use the selected summary..."
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          />
+        </div>
       </div>
     );
   }
@@ -236,7 +272,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-900">Skills</h3>
           <Link
-            to="/skill-groups"
+            to="/library/skill-groups"
             className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
           >
             Create new group
@@ -268,7 +304,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
             <p className="text-xs text-slate-500">
               You have no skill groups yet.
             </p>
-            <Link to="/skill-groups">
+            <Link to="/library/skill-groups">
               <Button size="sm">Create skill group</Button>
             </Link>
           </div>
@@ -452,6 +488,22 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
         }
         getLabel={(ed) => `${ed.degree} — ${ed.institution}`}
         emptyText="No education entries in your library yet."
+      />
+    );
+  }
+
+  if (section.type === 'collection') {
+    const colItems = (libraries?.collectionItems || []).filter(
+      (item) => String(item.collectionId) === String(section.collectionId)
+    );
+    return (
+      <AddableSectionPanel
+        title={section.title}
+        items={colItems}
+        selectedIds={cfg.itemIds || []}
+        onChangeIds={(ids) => updateSectionConfig(section.id, { itemIds: ids })}
+        getLabel={(item) => item.title || item.text || 'Untitled'}
+        emptyText="No items in this collection yet."
       />
     );
   }

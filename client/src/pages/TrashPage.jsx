@@ -18,6 +18,10 @@ export default function TrashPage() {
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -60,9 +64,31 @@ export default function TrashPage() {
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to empty trash'),
   });
 
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    setIsBulkDeleting(true);
+    try {
+      await Promise.all(selectedIds.map((id) => resumeApi.permanentDelete(id)));
+      queryClient.invalidateQueries({ queryKey: ['resumes-trash'] });
+      toast.success(`Deleted ${selectedIds.length} resume(s) forever`);
+      setSelectedIds([]);
+      setSelectMode(false);
+      setConfirmBulkDelete(false);
+    } catch {
+      toast.error('Failed to delete some resumes');
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Trash</h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -70,10 +96,42 @@ export default function TrashPage() {
           </p>
         </div>
         {resumes.length > 0 && (
-          <Button variant="danger" onClick={() => setConfirmEmpty(true)}>
-            <Trash2 className="h-4 w-4" />
-            Empty trash
-          </Button>
+          <div className="flex items-center gap-2">
+            {selectMode ? (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSelectMode(false);
+                    setSelectedIds([]);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => setConfirmBulkDelete(true)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete forever ({selectedIds.length})
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSelectMode(true);
+                  setSelectedIds([]);
+                }}
+              >
+                Select
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -91,14 +149,24 @@ export default function TrashPage() {
               key={r._id}
               className="bg-white rounded-xl border border-slate-200 px-5 py-4 flex items-center justify-between gap-4"
             >
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900">{r.title}</h2>
-                <p
-                  className="text-xs text-slate-500 mt-0.5"
-                  title={formatFullDateTime(r.deletedAt)}
-                >
-                  {formatLastEdited(r.deletedAt, 'Deleted')} · {getDaysLeft(r.deletedAt)} days left
-                </p>
+              <div className="flex items-center gap-3 min-w-0">
+                {selectMode && (
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(r._id)}
+                    onChange={() => toggleSelect(r._id)}
+                    className="rounded border-slate-300 cursor-pointer shrink-0"
+                  />
+                )}
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">{r.title}</h2>
+                  <p
+                    className="text-xs text-slate-500 mt-0.5"
+                    title={formatFullDateTime(r.deletedAt)}
+                  >
+                    {formatLastEdited(r.deletedAt, 'Deleted')} · {getDaysLeft(r.deletedAt)} days left
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Button
@@ -143,6 +211,17 @@ export default function TrashPage() {
         confirmLabel="Empty trash"
         variant="danger"
         isLoading={emptyTrashMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmBulkDelete}
+        onClose={() => setConfirmBulkDelete(false)}
+        onConfirm={handleBulkDelete}
+        title="Delete selected forever?"
+        message={`${selectedIds.length} resume(s) will be permanently deleted. This cannot be undone.`}
+        confirmLabel="Delete forever"
+        variant="danger"
+        isLoading={isBulkDeleting}
       />
     </div>
   );

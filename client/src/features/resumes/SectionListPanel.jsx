@@ -36,7 +36,7 @@ const SECTION_ICONS = Object.fromEntries(
   SECTION_TYPES.map((s) => [s.type, s.icon])
 );
 
-export default function SectionListPanel({ onSelectSection }) {
+export default function SectionListPanel({ onSelectSection, collections = [] }) {
   const {
     resume,
     selectedSectionId,
@@ -45,6 +45,7 @@ export default function SectionListPanel({ onSelectSection }) {
     toggleSectionVisibility,
     renameSection,
     addSection,
+    addCollectionSection,
     deleteSection,
   } = useEditorStore();
 
@@ -68,6 +69,9 @@ export default function SectionListPanel({ onSelectSection }) {
 
   const sections = [...resume.sections].sort((a, b) => a.order - b.order);
   const existingTypes = new Set(sections.map((s) => s.type));
+  const existingCollectionIds = new Set(
+    sections.map((s) => s.collectionId).filter(Boolean)
+  );
 
   const handleSelect = (id) => {
     selectSection(id);
@@ -234,8 +238,11 @@ export default function SectionListPanel({ onSelectSection }) {
 
       <div className="pt-3 mt-2 border-t border-slate-200 relative" ref={menuRef}>
         {menuOpen && (
-          <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-40">
-            {SECTION_TYPES.map(({ type, label, icon: Icon }) => {
+          <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-40 max-h-72 overflow-y-auto">
+            {[
+              { type: 'header', label: 'Header', icon: IdCard },
+              { type: 'custom', label: 'Custom section', icon: FilePlus },
+            ].map(({ type, label, icon: Icon }) => {
               const isAdded = type !== 'custom' && existingTypes.has(type);
               return (
                 <button
@@ -255,6 +262,50 @@ export default function SectionListPanel({ onSelectSection }) {
                 </button>
               );
             })}
+
+            <div className="my-1 border-t border-slate-100" />
+            <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Your collections
+            </div>
+            {collections.length === 0 ? (
+              <div className="px-3 py-1.5 text-xs text-slate-400">
+                Create a collection in Library
+              </div>
+            ) : (
+              collections.map((col) => {
+                const isBuiltInType = [
+                  'skills',
+                  'projects',
+                  'experience',
+                  'education',
+                  'summary',
+                ].includes(col.templateType);
+                const isAdded = isBuiltInType
+                  ? existingTypes.has(col.templateType)
+                  : existingCollectionIds.has(col._id);
+                return (
+                  <button
+                    key={col._id}
+                    type="button"
+                    disabled={isAdded}
+                    onClick={() => {
+                      if (isBuiltInType) {
+                        addSection(col.templateType);
+                      } else {
+                        addCollectionSection(col);
+                      }
+                      setMenuOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <span className="truncate">{col.name}</span>
+                    {isAdded && (
+                      <span className="text-[10px] text-slate-400">Added</span>
+                    )}
+                  </button>
+                );
+              })
+            )}
           </div>
         )}
 

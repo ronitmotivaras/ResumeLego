@@ -3,10 +3,12 @@ import { connectDB } from './config/db.js';
 import { env } from './config/env.js';
 import { cleanupOldTrash } from './controllers/resumeController.js';
 import { closePdfBrowser } from './services/pdfService.js';
+import { migrateExistingUsersToStarters } from './utils/starterCollections.js';
 
 async function startServer() {
   try {
     await connectDB();
+    await migrateExistingUsersToStarters();
     await cleanupOldTrash();
     setInterval(cleanupOldTrash, 24 * 60 * 60 * 1000);
     app.listen(env.port, () => {

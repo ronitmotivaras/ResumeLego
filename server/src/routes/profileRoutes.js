@@ -16,6 +16,14 @@ const profileSchema = z.object({
   github: z.string().trim().optional(),
   portfolio: z.string().trim().optional(),
   summary: z.string().trim().optional(),
+  customFields: z
+    .array(
+      z.object({
+        label: z.string().trim(),
+        value: z.string().trim(),
+      })
+    )
+    .optional(),
 });
 
 router.use(protect);

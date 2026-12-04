@@ -32,13 +32,25 @@ export default function ResumePreview({ libraries }) {
 
   if (!resume || !libraries) return null;
 
-  const { profile = {}, skillGroups = [], projects = [], experience = [], education = [] } =
-    libraries;
+  const {
+    profile = {},
+    summaries = [],
+    skillGroups = [],
+    projects = [],
+    experience = [],
+    education = [],
+    collections = [],
+    collectionItems = [],
+  } = libraries;
+
+  const summaryMap = new Map(summaries.map((s) => [s._id, s]));
 
   const skillGroupMap = new Map(skillGroups.map((g) => [g._id, g]));
   const projectMap = new Map(projects.map((p) => [p._id, p]));
   const expMap = new Map(experience.map((e) => [e._id, e]));
   const eduMap = new Map(education.map((ed) => [ed._id, ed]));
+  const collectionMap = new Map(collections.map((c) => [c._id, c]));
+  const collectionItemMap = new Map(collectionItems.map((i) => [i._id, i]));
 
   const theme = resume.theme || {};
   const margins = theme.margins || { top: 14, right: 16, bottom: 14, left: 16 };
@@ -101,6 +113,9 @@ export default function ResumePreview({ libraries }) {
             vf.linkedin !== false && profile.linkedin,
             vf.github !== false && profile.github,
             vf.portfolio !== false && profile.portfolio,
+            ...(profile.customFields || [])
+              .filter((cf) => cf.value?.trim())
+              .map((cf) => (cf.label?.trim() ? `${cf.label}: ${cf.value}` : cf.value)),
           ].filter(Boolean);
 
           return (
@@ -143,7 +158,10 @@ export default function ResumePreview({ libraries }) {
           );
         }
 
-        const summaryText = cfg.summaryOverride?.trim() || profile.summary;
+        const summaryText =
+          cfg.summaryOverride?.trim() ||
+          summaryMap.get(cfg.summaryId)?.text ||
+          '';
         if (sec.type === 'summary' && summaryText) {
           return (
             <section
@@ -334,6 +352,71 @@ export default function ResumePreview({ libraries }) {
                   </div>
                 ))}
               </div>
+            </section>
+          );
+        }
+
+        if (sec.type === 'collection') {
+          const col = collectionMap.get(sec.collectionId);
+          const items = (cfg.itemIds || [])
+            .map((id) => collectionItemMap.get(id))
+            .filter(Boolean);
+          if (!col || items.length === 0) return null;
+
+          return (
+            <section
+              key={sec.id}
+              id={`preview-section-${sec.id}`}
+              style={{ marginBottom: `${theme.sectionSpacing || 12}px` }}
+            >
+              <h2 style={headingStyle}>{sec.title}</h2>
+              {col.style === 'simple' ? (
+                <ul className="list-disc list-outside ml-4 space-y-0.5">
+                  {items.map((item) => (
+                    <li key={item._id} style={fontCss(fonts.body)}>
+                      {item.text}
+                      {item.date && (
+                        <span style={{ ...fontCss(fonts.small), color: '#475569' }}>
+                          {' '}
+                          ({item.date})
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="space-y-2.5">
+                  {items.map((item) => (
+                    <div key={item._id}>
+                      <div className="flex justify-between items-baseline gap-2">
+                        <div style={fontCss(fonts.subHeading)}>
+                          {item.title}
+                          {item.subtitle && (
+                            <span style={{ ...fontCss(fonts.body), fontWeight: 400 }}>
+                              {' '}
+                              — {item.subtitle}
+                            </span>
+                          )}
+                        </div>
+                        {(item.startDate || item.endDate) && (
+                          <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0">
+                            {[item.startDate, item.endDate].filter(Boolean).join(' – ')}
+                          </div>
+                        )}
+                      </div>
+                      {item.bullets?.length > 0 && (
+                        <ul className="list-disc list-outside ml-4 mt-1 space-y-0.5">
+                          {item.bullets.map((b, i) => (
+                            <li key={i} style={fontCss(fonts.body)}>
+                              {b}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           );
         }

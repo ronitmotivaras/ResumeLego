@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { env } from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { createStartersForNewUser } from '../utils/starterCollections.js';
 
 function setTokenCookie(res, userId) {
   const token = jwt.sign({ userId }, env.jwtSecret, {
@@ -27,6 +28,7 @@ export const signup = asyncHandler(async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await User.create({ name, email, passwordHash });
+  await createStartersForNewUser(user._id);
 
   setTokenCookie(res, user._id);
   res.status(201).json({
