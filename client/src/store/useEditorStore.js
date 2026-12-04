@@ -98,6 +98,37 @@ export const useEditorStore = create((set) => ({
       return withDirty(state, { ...state.resume, sections });
     }),
 
+  addSection: (type) =>
+    set((state) => {
+      if (!state.resume) return state;
+      const defaults = {
+        header: { title: 'Header', config: {} },
+        summary: { title: 'Summary', config: {} },
+        skills: { title: 'Technical Skills', config: { skillGroupIds: [] } },
+        projects: { title: 'Projects', config: { projectIds: [] } },
+        experience: { title: 'Experience', config: { experienceIds: [] } },
+        education: { title: 'Education', config: { educationIds: [] } },
+        custom: { title: 'Custom Section', config: { content: '' } },
+      };
+      const def = defaults[type] || defaults.custom;
+      const id = crypto.randomUUID();
+      const newSec = {
+        id,
+        type,
+        title: def.title,
+        visible: true,
+        order: state.resume.sections.length,
+        config: def.config,
+      };
+      return {
+        ...withDirty(state, {
+          ...state.resume,
+          sections: [...state.resume.sections, newSec],
+        }),
+        selectedSectionId: id,
+      };
+    }),
+
   addCustomSection: (title = 'Custom Section') =>
     set((state) => {
       if (!state.resume) return state;

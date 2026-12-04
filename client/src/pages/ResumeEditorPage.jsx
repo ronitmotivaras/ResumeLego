@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useBlocker, useParams } from 'react-router-dom';
+import { useBlocker, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Save,
@@ -9,10 +9,12 @@ import {
   Loader2,
   Menu,
   Pencil,
+  CheckCircle2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { resumeApi } from '../api/resumeApi';
 import { buildResumePdfHtml } from '../utils/exportPdfHtml';
+import { formatLastEdited } from '../utils/formatLastEdited';
 import { useEditorStore } from '../store/useEditorStore';
 import SectionListPanel from '../features/resumes/SectionListPanel';
 import SectionConfigPanel from '../features/resumes/SectionConfigPanel';
@@ -56,12 +58,12 @@ export default function ResumeEditorPage() {
 
   useEffect(() => {
     if (resume?.title) {
-      document.title = `${resume.title} - ResumeLego`;
+      document.title = `${isDirty ? '* ' : ''}${resume.title} - ResumeLego`;
     }
     return () => {
       document.title = 'ResumeLego';
     };
-  }, [resume?.title]);
+  }, [resume?.title, isDirty]);
 
   const saveMutation = useMutation({
     mutationFn: (payload) => resumeApi.update(id, payload),
@@ -205,13 +207,9 @@ export default function ResumeEditorPage() {
             <Menu className="h-5 w-5" />
           </button>
 
-          <Link
-            to="/"
-            title="Back to resumes"
-            className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 hover:opacity-85 transition-opacity"
-          >
+          <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
             <Layers className="h-4 w-4" />
-          </Link>
+          </div>
 
           {isEditingTitle ? (
             <input
@@ -239,56 +237,9 @@ export default function ResumeEditorPage() {
               <Pencil className="h-3.5 w-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
             </button>
           )}
-
-          <span className="text-xs text-slate-500 shrink-0 hidden sm:inline-flex items-center gap-1.5">
-            {saveMutation.isPending ? (
-              'Saving...'
-            ) : isDirty ? (
-              <>
-                <span className="h-2 w-2 rounded-full bg-amber-500" />
-                Unsaved changes
-              </>
-            ) : (
-              'All changes saved'
-            )}
-          </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant={activeTab === 'design' ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={() =>
-              setActiveTab(activeTab === 'design' ? 'content' : 'design')
-            }
-          >
-            {activeTab === 'design' ? (
-              <>
-                <Layers className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sections</span>
-              </>
-            ) : (
-              <>
-                <Palette className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Design</span>
-              </>
-            )}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleSave}
-            disabled={!isDirty || saveMutation.isPending}
-          >
-            {saveMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )}
-            <span className="hidden sm:inline">
-              {saveMutation.isPending ? 'Saving...' : 'Save'}
-            </span>
-          </Button>
           <Button size="sm" onClick={handleDownloadPdf} disabled={isExporting}>
             {isExporting ? (
               <>
@@ -315,19 +266,105 @@ export default function ResumeEditorPage() {
           <SectionListPanel onSelectSection={scrollToPreviewSection} />
         </aside>
 
-        <section className="w-80 bg-slate-50 border-r border-slate-200 overflow-y-auto p-4 shrink-0">
-          {activeTab === 'design' ? (
-            <DesignPanel />
-          ) : (
-            <SectionConfigPanel
-              libraries={data?.libraries}
-              onOpenPersonalDetails={() => setIsPersonalDrawerOpen(true)}
-            />
-          )}
+        <section className="w-80 bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 overflow-hidden">
+          <div className="p-2 border-b border-slate-200 grid grid-cols-2 gap-1 bg-white shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('content')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                activeTab === 'content'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Content
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('design')}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                activeTab === 'design'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" />
+              Design
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4">
+            {activeTab === 'design' ? (
+              <DesignPanel />
+            ) : (
+              <SectionConfigPanel
+                libraries={data?.libraries}
+                onOpenPersonalDetails={() => setIsPersonalDrawerOpen(true)}
+              />
+            )}
+          </div>
         </section>
 
-        <main className="flex-1 overflow-y-auto p-6 bg-slate-200/70">
-          <ResumePreview libraries={data?.libraries} />
+        <main className="flex-1 overflow-y-auto bg-slate-200/70">
+          {/* Sticky Status Bar above Preview */}
+          <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs min-w-0">
+              {saveMutation.isPending ? (
+                <span className="inline-flex items-center gap-1.5 text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Saving...
+                </span>
+              ) : saveMutation.isError ? (
+                <span className="inline-flex items-center gap-2 text-red-600 font-medium">
+                  Couldn&apos;t save
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="underline hover:text-red-700 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </span>
+              ) : isDirty ? (
+                <span className="inline-flex items-center gap-1.5 text-slate-800 font-medium">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  Unsaved changes
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  All changes saved
+                  {resume.updatedAt && (
+                    <span className="text-slate-400 hidden md:inline">
+                      · {formatLastEdited(resume.updatedAt, 'Saved')}
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleSave}
+                disabled={!isDirty || saveMutation.isPending}
+              >
+                {saveMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {saveMutation.isPending ? 'Saving...' : 'Save'}
+                </span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="p-6">
+            <ResumePreview libraries={data?.libraries} />
+          </div>
         </main>
       </div>
 

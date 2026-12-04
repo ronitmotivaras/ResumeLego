@@ -11,13 +11,17 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const url = error.config?.url || '';
-    const isAuthCheck = url.includes('/auth/me') || url.includes('/auth/login') || url.includes('/auth/signup');
+    const isAuthCheck =
+      url.includes('/auth/me') ||
+      url.includes('/auth/login') ||
+      url.includes('/auth/signup');
+    const isAuthPage =
+      window.location.pathname === '/login' ||
+      window.location.pathname === '/signup';
 
-    if (status === 401 && !isAuthCheck) {
+    if (status === 401 && !isAuthCheck && !isAuthPage) {
       toast.error('Session expired, please log in again');
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
-      }
+      window.location.href = '/login';
     }
     return Promise.reject(error);
   }

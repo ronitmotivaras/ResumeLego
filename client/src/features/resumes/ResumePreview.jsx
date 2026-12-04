@@ -81,6 +81,14 @@ export default function ResumePreview({ libraries }) {
             ...fontCss(fonts.body),
           }}
         >
+      {visibleSections.length === 0 && (
+        <div
+          data-export-ignore="true"
+          className="h-[240mm] flex items-center justify-center text-sm text-slate-400 select-none"
+        >
+          Add a section to get started
+        </div>
+      )}
       {visibleSections.map((sec) => {
         const cfg = sec.config || {};
 

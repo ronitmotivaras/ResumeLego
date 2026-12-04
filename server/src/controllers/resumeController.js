@@ -49,9 +49,9 @@ export const getTrashResumes = asyncHandler(async (req, res) => {
 export const createResume = asyncHandler(async (req, res) => {
   const resume = await Resume.create({
     userId: req.user._id,
-    title: req.body.title || 'Untitled Resume',
+    title: req.body.title || 'Untitled resume',
     templateId: req.body.templateId || 'classic',
-    sections: createDefaultSections(),
+    sections: [],
   });
   res.status(201).json(resume);
 });
@@ -100,10 +100,13 @@ export const getResumeFull = asyncHandler(async (req, res) => {
 });
 
 export const updateResume = asyncHandler(async (req, res) => {
+  const keys = Object.keys(req.body || {});
+  const isTitleOnly = keys.length === 1 && keys[0] === 'title';
+
   const resume = await Resume.findOneAndUpdate(
     { _id: req.params.id, userId: req.user._id, deletedAt: null },
     { $set: req.body },
-    { new: true, runValidators: true }
+    { new: true, runValidators: true, timestamps: !isTitleOnly }
   );
   if (!resume) {
     return res.status(404).json({ message: 'Resume not found' });

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Layers, Settings, LogOut, Menu } from 'lucide-react';
 import { useAuth } from '../features/auth/useAuth';
 
@@ -39,15 +39,16 @@ export default function TopBar({ onToggleSidebar }) {
             <Menu className="h-5 w-5" />
           </button>
         )}
-        <Link
-          to="/"
-          className="flex items-center gap-2 text-slate-900 hover:opacity-85 transition-opacity"
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="flex items-center gap-2 text-slate-900 hover:opacity-85 transition-opacity cursor-pointer"
         >
           <span className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center">
             <Layers className="h-4 w-4" />
           </span>
           <span className="text-xl font-bold tracking-tight">ResumeLego</span>
-        </Link>
+        </button>
       </div>
 
       <div className="relative" ref={menuRef}>

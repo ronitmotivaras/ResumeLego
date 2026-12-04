@@ -16,6 +16,9 @@ export function buildResumePdfHtml(previewElement) {
     }
   }
 
+  const clone = previewElement.cloneNode(true);
+  clone.querySelectorAll('[data-export-ignore="true"]').forEach((el) => el.remove());
+
   return `<!doctype html>
 <html>
 <head>
@@ -40,7 +43,7 @@ export function buildResumePdfHtml(previewElement) {
   </style>
 </head>
 <body>
-  ${previewElement.outerHTML}
+  ${clone.outerHTML}
 </body>
 </html>`;
 }

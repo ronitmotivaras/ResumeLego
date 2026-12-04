@@ -63,11 +63,11 @@ export default function DashboardPage() {
 
   const createMutation = useMutation({
     mutationFn: resumeApi.create,
-    onSuccess: (created) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['resumes'] });
       setIsCreateOpen(false);
       setNewTitle('');
-      navigate(`/resumes/${created._id}`);
+      toast.success('Resume created');
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to create'),
   });
@@ -173,9 +173,6 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Resumes</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Create tailored resumes from your reusable career blocks.
-          </p>
         </div>
         <Button onClick={() => setIsCreateOpen(true)}>
           <Plus className="h-4 w-4" />
@@ -216,7 +213,16 @@ export default function DashboardPage() {
                   className="mt-2 text-xs text-slate-500"
                   title={formatFullDateTime(r.updatedAt)}
                 >
-                  {formatLastEdited(r.updatedAt)}
+                  {formatLastEdited(
+                    r.updatedAt,
+                    r.updatedAt &&
+                      r.createdAt &&
+                      new Date(r.updatedAt).getTime() -
+                        new Date(r.createdAt).getTime() >
+                        1000
+                      ? 'Edited'
+                      : 'Created'
+                  )}
                 </p>
               </div>
 
@@ -328,7 +334,13 @@ export default function DashboardPage() {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={renameMutation.isPending}>
+            <Button
+              type="submit"
+              disabled={
+                renameMutation.isPending ||
+                renameTitle.trim() === (renaming?.title || '').trim()
+              }
+            >
               Save
             </Button>
           </div>
