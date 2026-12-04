@@ -1,0 +1,111 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
+import { env } from '../config/env.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+
+function setTokenCookie(res, userId) {
+  const token = jwt.sign({ userId }, env.jwtSecret, { expiresIn: '7d' });
+  res.cookie('token', token, {
+    httpOnly: true,
+    secure: env.nodeEnv === 'production',
+    sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+}
+
+export const signup = asyncHandler(async (req, res) => {
+  const { name, email, password } = req.body;
+
+  const existing = await User.findOne({ email });
+  if (existing) {
+    return res.status(400).json({ message: 'Email already in use' });
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await User.create({ name, email, passwordHash });
+
+  setTokenCookie(res, user._id);
+  res.status(201).json({
+    user: { id: user._id, name: user.name, email: user.email },
+  });
+});
+
+export const login = asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
+
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res.status(401).json({ message: 'Invalid email or password' });
+  }
+
+  const isMatch = await bcrypt.compare(password, user.passwordHash);
+  if (!isMatch) {
+    return res.status(401).json({ message: 'Invalid email or password' });
+  }
+
+  setTokenCookie(res, user._id);
+  res.json({
+    user: { id: user._id, name: user.name, email: user.email },
+  });
+});
+
+export const logout = asyncHandler(async (req, res) => {
+  res.clearCookie('token', {
+    httpOnly: true,
+    secure: env.nodeEnv === 'production',
+    sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
+  });
+  res.json({ message: 'Logged out' });
+});
+
+export const getMe = asyncHandler(async (req, res) => {
+  res.json({
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+    },
+  });
+});
+
+export const updateMe = asyncHandler(async (req, res) => {
+  const { name, email } = req.body;
+
+  const existing = await User.findOne({
+    email,
+    _id: { $ne: req.user._id },
+  });
+  if (existing) {
+    return res.status(400).json({ message: 'Email is already in use' });
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: { name, email } },
+    { new: true, runValidators: true }
+  ).select('-passwordHash');
+
+  res.json({
+    user: { id: user._id, name: user.name, email: user.email },
+  });
+});
+
+export const updatePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+
+  const user = await User.findById(req.user._id);
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+
+  const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!isMatch) {
+    return res.status(400).json({ message: 'Current password is incorrect' });
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, 10);
+  await user.save();
+
+  res.json({ message: 'Password updated successfully' });
+});
