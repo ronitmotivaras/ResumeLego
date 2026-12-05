@@ -10,6 +10,7 @@ import CollectionItem from '../models/CollectionItem.js';
 import Summary from '../models/Summary.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generatePdf } from '../services/pdfService.js';
+import { validateSectionsItems } from '../validators/resumeItemSchemas.js';
 
 function createDefaultSections() {
   return [
@@ -110,12 +111,21 @@ export const getResumeFull = asyncHandler(async (req, res) => {
 });
 
 export const updateResume = asyncHandler(async (req, res) => {
-  const keys = Object.keys(req.body || {});
+  const { userId: _ignoredUserId, ...safeBody } = req.body || {};
+  if (safeBody.sections) {
+    const validation = validateSectionsItems(safeBody.sections);
+    if (!validation.valid) {
+      return res.status(400).json({ message: validation.message });
+    }
+    safeBody.sections = validation.sections;
+  }
+
+  const keys = Object.keys(safeBody);
   const isTitleOnly = keys.length === 1 && keys[0] === 'title';
 
   const resume = await Resume.findOneAndUpdate(
     { _id: req.params.id, userId: req.user._id, deletedAt: null },
-    { $set: req.body },
+    { $set: safeBody },
     { new: true, runValidators: true, timestamps: !isTitleOnly }
   );
   if (!resume) {

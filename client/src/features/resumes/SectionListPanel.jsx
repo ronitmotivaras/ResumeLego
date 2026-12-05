@@ -52,25 +52,27 @@ function getSectionSummary(sec, collections) {
       return total === 0 ? 'Nothing selected' : formatCount(total, 'field', 'fields');
     }
     case 'summary':
-      return cfg.summaryId ? '1 summary' : 'Nothing selected';
+      return cfg.summaryId || (cfg.localItems?.length || 0) > 0
+        ? '1 summary'
+        : 'Nothing selected';
     case 'skills': {
-      const groupIds = cfg.skillGroupIds || [];
-      return groupIds.length === 0 ? 'Nothing selected' : formatCount(groupIds.length, 'group', 'groups');
+      const n = (cfg.skillGroupIds || []).length + (cfg.localItems || []).length;
+      return n === 0 ? 'Nothing selected' : formatCount(n, 'group', 'groups');
     }
     case 'projects': {
-      const n = (cfg.itemIds || []).length;
+      const n = (cfg.projectIds || cfg.itemIds || []).length + (cfg.localItems || []).length;
       return n === 0 ? 'Nothing selected' : formatCount(n, 'project', 'projects');
     }
     case 'experience': {
-      const n = (cfg.itemIds || []).length;
+      const n = (cfg.experienceIds || cfg.itemIds || []).length + (cfg.localItems || []).length;
       return n === 0 ? 'Nothing selected' : formatCount(n, 'entry', 'entries');
     }
     case 'education': {
-      const n = (cfg.itemIds || []).length;
+      const n = (cfg.educationIds || cfg.itemIds || []).length + (cfg.localItems || []).length;
       return n === 0 ? 'Nothing selected' : formatCount(n, 'entry', 'entries');
     }
     case 'collection': {
-      const n = (cfg.itemIds || []).length;
+      const n = (cfg.itemIds || []).length + (cfg.localItems || []).length;
       return n === 0 ? 'Nothing selected' : formatCount(n, 'item', 'items');
     }
     case 'custom':
@@ -192,9 +194,7 @@ export default function SectionListPanel({
       style: STARTER_META.header,
       onAdd: () => {
         addSection('header');
-        const nextId = useEditorStore.getState().selectedSectionId;
-        if (nextId) openSection(nextId);
-        if (onSelectSection) onSelectSection(nextId);
+        selectSection(null);
       },
     });
   }
@@ -209,9 +209,7 @@ export default function SectionListPanel({
           style: STARTER_META[builtInType] || STARTER_META.collection,
           onAdd: () => {
             addSection(builtInType);
-            const nextId = useEditorStore.getState().selectedSectionId;
-            if (nextId) openSection(nextId);
-            if (onSelectSection) onSelectSection(nextId);
+            selectSection(null);
           },
         });
       }
@@ -222,9 +220,7 @@ export default function SectionListPanel({
         style: getSectionStyle({ type: 'collection', title: col.name }, collections),
         onAdd: () => {
           addCollectionSection(col);
-          const nextId = useEditorStore.getState().selectedSectionId;
-          if (nextId) openSection(nextId);
-          if (onSelectSection) onSelectSection(nextId);
+          selectSection(null);
         },
       });
     }
@@ -245,7 +241,7 @@ export default function SectionListPanel({
           </Link>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-2.5 space-y-2 w-full flex flex-col items-center">
+        <div className="flex-1 overflow-y-auto py-2.5 space-y-2 w-full flex flex-col items-center" ref={railAddRef}>
           {sections.map((sec) => {
             const style = getSectionStyle(sec, collections);
             const Icon = style.icon;
@@ -261,17 +257,26 @@ export default function SectionListPanel({
                 title={`${title} — ${summary}`}
                 aria-label={`Open settings for ${title}`}
                 aria-expanded={isOpen}
-                className={`h-[30px] w-[30px] rounded-lg ${style.bg} ${style.text} flex items-center justify-center shrink-0 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-900 ${
-                  isOpen ? 'ring-2 ring-slate-900 ring-offset-1' : 'hover:opacity-85'
-                }`}
+                className={`h-[30px] w-[30px] rounded-lg ${style.bg} ${style.text} flex items-center justify-center shrink-0 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-900 ${isOpen ? 'ring-2 ring-slate-900 ring-offset-1' : 'hover:opacity-85'
+                  }`}
               >
                 <Icon className="h-4 w-4" />
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setRailAddOpen((prev) => !prev)}
+            title="Add a section"
+            aria-label="Add a section"
+            aria-expanded={railAddOpen}
+            className="h-[30px] w-[30px] rounded-lg border border-dashed border-slate-300 text-slate-600 hover:border-slate-400 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
         </div>
 
-        <div className="py-2.5 border-t border-slate-200 w-full flex flex-col items-center gap-2 shrink-0 relative" ref={railAddRef}>
+        <div className="py-2.5 border-t border-slate-200 w-full flex flex-col items-center gap-2 shrink-0 relative">
           <button
             type="button"
             onClick={() => {
@@ -283,16 +288,6 @@ export default function SectionListPanel({
             className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
           >
             <Palette className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setRailAddOpen((prev) => !prev)}
-            title="Add a section"
-            aria-label="Add a section"
-            aria-expanded={railAddOpen}
-            className="h-8 w-8 rounded-lg border border-dashed border-slate-300 text-slate-600 hover:border-slate-400 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
-          >
-            <Plus className="h-4 w-4" />
           </button>
 
           {railAddOpen && (
@@ -324,6 +319,8 @@ export default function SectionListPanel({
                 type="button"
                 onClick={() => {
                   addSection('custom');
+                  selectSection(null);
+                  setGroup('inResume');
                   const nextId = useEditorStore.getState().selectedSectionId;
                   if (nextId) openSection(nextId);
                   setRailAddOpen(false);
@@ -378,122 +375,121 @@ export default function SectionListPanel({
             </button>
             {openGroup === 'inResume' && (
               <div className="mt-1">
-            <SortableList
-              items={sections}
-              getId={(sec) => sec.id}
-              onReorder={reorderSections}
-              itemLabel="section"
-              className="space-y-1"
-              renderItem={(sec, { dragHandleProps }) => {
-                const isOpen = openSectionId === sec.id;
-                const isContextTarget = contextMenu?.section?.id === sec.id;
-                const style = getSectionStyle(sec, collections);
-                const Icon = style.icon;
-                const title = resolveSectionTitle(sec, collections);
-                const summary = getSectionSummary(sec, collections);
+                <SortableList
+                  items={sections}
+                  getId={(sec) => sec.id}
+                  onReorder={reorderSections}
+                  itemLabel="section"
+                  className="space-y-1"
+                  renderItem={(sec, { dragHandleProps }) => {
+                    const isOpen = openSectionId === sec.id;
+                    const isContextTarget = contextMenu?.section?.id === sec.id;
+                    const style = getSectionStyle(sec, collections);
+                    const Icon = style.icon;
+                    const title = resolveSectionTitle(sec, collections);
+                    const summary = getSectionSummary(sec, collections);
 
-                const openRowMenu = (x, y, el) => {
-                  lastMenuRowRef.current = el;
-                  markHintSeen();
-                  setContextMenu({ section: sec, x, y });
-                };
+                    const openRowMenu = (x, y, el) => {
+                      lastMenuRowRef.current = el;
+                      markHintSeen();
+                      setContextMenu({ section: sec, x, y });
+                    };
 
-                return (
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    title="Right-click to remove"
-                    onClick={() => handleToggle(sec.id)}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      openRowMenu(e.clientX, e.clientY, e.currentTarget);
-                    }}
-                    onTouchStart={(e) => {
-                      const touch = e.touches[0];
-                      const target = e.currentTarget;
-                      longPressTimerRef.current = setTimeout(() => {
-                        openRowMenu(touch.clientX, touch.clientY, target);
-                      }, 500);
-                    }}
-                    onTouchEnd={() => clearTimeout(longPressTimerRef.current)}
-                    onTouchMove={() => clearTimeout(longPressTimerRef.current)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleToggle(sec.id);
-                      } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-                        e.preventDefault();
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        openRowMenu(rect.left + 24, rect.bottom, e.currentTarget);
-                      } else if (e.key === 'Delete') {
-                        e.preventDefault();
-                        markHintSeen();
-                        setRemoveTarget(sec);
-                      }
-                    }}
-                    className={`group flex items-center gap-2 min-h-[44px] px-1.5 py-1.5 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${
-                      isOpen || isContextTarget
-                        ? 'bg-slate-100 ring-1 ring-slate-300'
-                        : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <DragHandle
-                      {...dragHandleProps}
-                      aria-label={`Reorder ${title}`}
-                      className={
-                        isOpen
-                          ? 'opacity-100'
-                          : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
-                      }
-                    />
+                    return (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        title="Right-click to remove"
+                        onClick={() => handleToggle(sec.id)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openRowMenu(e.clientX, e.clientY, e.currentTarget);
+                        }}
+                        onTouchStart={(e) => {
+                          const touch = e.touches[0];
+                          const target = e.currentTarget;
+                          longPressTimerRef.current = setTimeout(() => {
+                            openRowMenu(touch.clientX, touch.clientY, target);
+                          }, 500);
+                        }}
+                        onTouchEnd={() => clearTimeout(longPressTimerRef.current)}
+                        onTouchMove={() => clearTimeout(longPressTimerRef.current)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleToggle(sec.id);
+                          } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+                            e.preventDefault();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            openRowMenu(rect.left + 24, rect.bottom, e.currentTarget);
+                          } else if (e.key === 'Delete') {
+                            e.preventDefault();
+                            markHintSeen();
+                            setRemoveTarget(sec);
+                          }
+                        }}
+                        className={`group flex items-center gap-2 min-h-[44px] px-1.5 py-1.5 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${isOpen || isContextTarget
+                          ? 'bg-slate-100 ring-1 ring-slate-300'
+                          : 'hover:bg-slate-50'
+                          }`}
+                      >
+                        <DragHandle
+                          {...dragHandleProps}
+                          aria-label={`Reorder ${title}`}
+                          className={
+                            isOpen
+                              ? 'opacity-100'
+                              : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                          }
+                        />
 
-                    <div
-                      className={`h-[22px] w-[22px] rounded-md ${style.bg} ${style.text} flex items-center justify-center shrink-0`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </div>
+                        <div
+                          className={`h-[22px] w-[22px] rounded-md ${style.bg} ${style.text} flex items-center justify-center shrink-0`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                        </div>
 
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[13px] font-medium text-slate-900 truncate leading-tight">
-                        {title}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[13px] font-medium text-slate-900 truncate leading-tight">
+                            {title}
+                          </div>
+                          <div className="text-[12px] text-slate-500 truncate leading-tight mt-0.5">
+                            {summary}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggle(sec.id);
+                          }}
+                          aria-label={isOpen ? 'Close settings' : `Open settings for ${title}`}
+                          aria-expanded={isOpen}
+                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 shrink-0 cursor-pointer"
+                        >
+                          {isOpen ? (
+                            <ChevronLeft className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )}
+                        </button>
                       </div>
-                      <div className="text-[12px] text-slate-500 truncate leading-tight mt-0.5">
-                        {summary}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggle(sec.id);
-                      }}
-                      aria-label={isOpen ? 'Close settings' : `Open settings for ${title}`}
-                      aria-expanded={isOpen}
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 shrink-0 cursor-pointer"
-                    >
-                      {isOpen ? (
-                        <ChevronLeft className="h-4 w-4" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                );
-              }}
-            />
-            {!hintSeen && (
-              <p className="px-1.5 pt-2 text-[11px] text-slate-400">
-                Right-click a section to remove it.
-              </p>
-            )}
+                    );
+                  }}
+                />
+                {!hintSeen && (
+                  <p className="px-1.5 pt-2 text-[11px] text-slate-400">
+                    Right-click a section to remove it.
+                  </p>
+                )}
               </div>
             )}
           </div>
         )}
 
-        <div className="border-t border-slate-100 pt-2">
+        <div>
           <button
             type="button"
             onClick={() => toggleGroup('add')}
@@ -526,7 +522,12 @@ export default function SectionListPanel({
                   <button
                     key={item.key}
                     type="button"
-                    onClick={item.onAdd}
+                    onClick={() => {
+                      item.onAdd();
+                      selectSection(null);
+                      if (onSelectSection) onSelectSection(null);
+                      setGroup('inResume');
+                    }}
                     className="w-full flex items-center gap-2.5 min-h-[44px] px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 transition-colors cursor-pointer"
                   >
                     <div
@@ -545,6 +546,8 @@ export default function SectionListPanel({
                 type="button"
                 onClick={() => {
                   addSection('custom');
+                  selectSection(null);
+                  setGroup('inResume');
                   const nextId = useEditorStore.getState().selectedSectionId;
                   if (nextId) openSection(nextId);
                   if (onSelectSection) onSelectSection(nextId);
@@ -559,7 +562,7 @@ export default function SectionListPanel({
         </div>
 
         {/* Design Accordion */}
-        <div className="border-t border-slate-100 pt-2">
+        <div>
           <button
             type="button"
             onClick={() => toggleGroup('design')}
@@ -599,9 +602,8 @@ export default function SectionListPanel({
                   icon: Ruler,
                   bg: 'bg-emerald-50',
                   text: 'text-emerald-600',
-                  summary: `${resume.theme?.pageSize === 'letter' ? 'US Letter' : 'A4'}, ${
-                    resume.theme?.margins?.top ?? 14
-                  } mm`,
+                  summary: `${resume.theme?.pageSize === 'letter' ? 'US Letter' : 'A4'}, ${resume.theme?.margins?.top ?? 14
+                    } mm`,
                 },
                 {
                   key: 'headerStyle',
@@ -626,9 +628,8 @@ export default function SectionListPanel({
                         toggleDesign(item.key);
                       }
                     }}
-                    className={`group flex items-center gap-2 min-h-[44px] px-2 py-1.5 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${
-                      isOpen ? 'bg-slate-100 ring-1 ring-slate-300' : 'hover:bg-slate-50'
-                    }`}
+                    className={`group flex items-center gap-2 min-h-[44px] px-2 py-1.5 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${isOpen ? 'bg-slate-100 ring-1 ring-slate-300' : 'hover:bg-slate-50'
+                      }`}
                   >
                     <div
                       className={`h-[22px] w-[22px] rounded-md ${item.bg} ${item.text} flex items-center justify-center shrink-0`}
@@ -669,19 +670,20 @@ export default function SectionListPanel({
         items={
           contextMenu
             ? [
-                {
-                  label: 'Remove section',
-                  icon: Trash2,
-                  danger: true,
-                  onClick: () => setRemoveTarget(contextMenu.section),
-                },
-              ]
+              {
+                label: 'Remove section',
+                icon: Trash2,
+                danger: true,
+                onClick: () => setRemoveTarget(contextMenu.section),
+              },
+            ]
             : []
         }
       />
 
       <ConfirmDialog
         isOpen={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
         title="Remove section?"
         message={
           removeTarget && resolveSectionType(removeTarget, collections) === 'header'

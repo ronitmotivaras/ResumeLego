@@ -6,9 +6,16 @@ export default function Switch({
   ariaLabel,
   size = 'md',
 }) {
-  const trackSize = size === 'sm' ? 'h-4 w-7' : 'h-5 w-9';
-  const thumbSize = size === 'sm' ? 'h-3 w-3' : 'h-4 w-4';
-  const translate = size === 'sm' ? (checked ? 'translate-x-3' : 'translate-x-0.5') : (checked ? 'translate-x-4' : 'translate-x-0.5');
+  const trackSize = size === 'sm' ? 'h-[15px] w-[26px]' : 'h-5 w-9';
+  const thumbSize = size === 'sm' ? 'h-[11px] w-[11px]' : 'h-4 w-4';
+  const translate =
+    size === 'sm'
+      ? checked
+        ? 'translate-x-[13px]'
+        : 'translate-x-[2px]'
+      : checked
+      ? 'translate-x-4'
+      : 'translate-x-0.5';
 
   return (
     <button
@@ -23,7 +30,7 @@ export default function Switch({
         disabled
           ? 'bg-slate-200 cursor-not-allowed opacity-60'
           : checked
-          ? 'bg-slate-900 cursor-pointer'
+          ? 'bg-blue-600 cursor-pointer'
           : 'bg-slate-300 cursor-pointer hover:bg-slate-400'
       }`}
     >

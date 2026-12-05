@@ -188,7 +188,7 @@ export default function EducationPage() {
             required
             value={form.institution}
             onChange={handleChange('institution')}
-            placeholder="Enter institution name"
+            placeholder="Enter school or university name"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input

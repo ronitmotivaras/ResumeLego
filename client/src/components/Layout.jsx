@@ -11,10 +11,17 @@ const linkClass = ({ isActive }) =>
   }`;
 
 export default function Layout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const { pathname } = useLocation();
   const hideSidebar = pathname === '/account';
   const close = () => setSidebarOpen(false);
+  const handleNavClick = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+  };
 
   return (
     <div className="h-screen flex flex-col bg-slate-50 text-slate-900 pt-14 overflow-hidden">
@@ -27,22 +34,46 @@ export default function Layout() {
       <div className="flex-1 flex overflow-hidden">
         {!hideSidebar && (
           <aside
-            className={`fixed lg:static inset-y-0 left-0 top-14 z-30 w-[260px] shrink-0 bg-white border-r border-slate-200 p-3 transition-transform lg:translate-x-0 ${
-              sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            className={`fixed lg:static inset-y-0 left-0 top-14 z-30 shrink-0 bg-white border-r border-slate-200 transition-all duration-200 ${
+              sidebarOpen
+                ? 'w-[260px] p-3 translate-x-0'
+                : '-translate-x-full lg:translate-x-0 w-[260px] lg:w-14 p-3 lg:p-2'
             }`}
           >
             <nav className="space-y-1">
-              <NavLink to="/" end onClick={close} className={linkClass}>
-                <FileText className="h-4 w-4" />
-                Resumes
+              <NavLink
+                to="/"
+                end
+                onClick={handleNavClick}
+                title="Resumes"
+                className={(props) =>
+                  `${linkClass(props)} ${!sidebarOpen ? 'lg:justify-center lg:px-0' : ''}`
+                }
+              >
+                <FileText className="h-4 w-4 shrink-0" />
+                <span className={!sidebarOpen ? 'lg:hidden' : ''}>Resumes</span>
               </NavLink>
-              <NavLink to="/library" onClick={close} className={linkClass}>
-                <Library className="h-4 w-4" />
-                Library
+              <NavLink
+                to="/library"
+                onClick={handleNavClick}
+                title="Library"
+                className={(props) =>
+                  `${linkClass(props)} ${!sidebarOpen ? 'lg:justify-center lg:px-0' : ''}`
+                }
+              >
+                <Library className="h-4 w-4 shrink-0" />
+                <span className={!sidebarOpen ? 'lg:hidden' : ''}>Library</span>
               </NavLink>
-              <NavLink to="/trash" onClick={close} className={linkClass}>
-                <Trash2 className="h-4 w-4" />
-                Trash
+              <NavLink
+                to="/trash"
+                onClick={handleNavClick}
+                title="Trash"
+                className={(props) =>
+                  `${linkClass(props)} ${!sidebarOpen ? 'lg:justify-center lg:px-0' : ''}`
+                }
+              >
+                <Trash2 className="h-4 w-4 shrink-0" />
+                <span className={!sidebarOpen ? 'lg:hidden' : ''}>Trash</span>
               </NavLink>
             </nav>
           </aside>

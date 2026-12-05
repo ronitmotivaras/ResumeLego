@@ -247,7 +247,7 @@ export default function CollectionTab() {
                 onChange={(e) =>
                   setSimpleForm((p) => ({ ...p, text: e.target.value }))
                 }
-                placeholder="Enter item text"
+                placeholder="Enter item"
               />
               <Input
                 label="Date (optional)"

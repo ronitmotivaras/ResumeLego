@@ -278,18 +278,6 @@ export default function ResumeEditorPage() {
       {/* Single Editor Header (56px) */}
       <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title={sidebarOpen ? 'Hide sections' : 'Show sections'}
-            aria-label={sidebarOpen ? 'Hide sections' : 'Show sections'}
-            aria-expanded={sidebarOpen}
-            aria-controls="editor-sidebar"
-            className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-
           <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
             <Layers className="h-4 w-4" />
           </div>
@@ -312,12 +300,13 @@ export default function ResumeEditorPage() {
               type="button"
               onClick={startEditingTitle}
               title={resume.title}
-              className="group flex items-center gap-1.5 min-w-0 text-left cursor-pointer rounded-md px-1.5 py-0.5 hover:bg-slate-100"
+              aria-label="Rename resume"
+              className="group flex items-center gap-1.5 min-w-0 text-left cursor-text rounded-md px-1.5 py-0.5 hover:bg-slate-100"
             >
-              <span className="text-base font-bold text-slate-900 truncate max-w-[180px] sm:max-w-xs">
+              <span className="text-base font-bold text-slate-900 truncate max-w-[180px] sm:max-w-xs group-hover:underline underline-offset-2">
                 {resume.title}
               </span>
-              <Pencil className="h-3.5 w-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+              <Pencil className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600 transition-colors shrink-0" />
             </button>
           )}
         </div>
@@ -410,20 +399,35 @@ export default function ResumeEditorPage() {
                   </button>
                 </span>
               ) : isDirty ? (
-                <span className="inline-flex items-center gap-1.5 text-slate-800 font-medium">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  Unsaved changes
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 text-[11px] font-medium text-amber-800">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                    Unsaved changes
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm('Discard all unsaved changes?')) {
+                        discardChanges();
+                      }
+                    }}
+                    className="text-xs text-slate-500 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
+                  >
+                    Discard
+                  </button>
+                </div>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  All changes saved
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 text-[11px] font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    All changes saved
+                  </span>
                   {resume.updatedAt && (
-                    <span className="text-slate-400 hidden md:inline">
-                      · {formatLastEdited(resume.updatedAt, 'Saved')}
+                    <span className="text-[11px] text-slate-400 hidden md:inline">
+                      {formatLastEdited(resume.updatedAt, 'Saved')}
                     </span>
                   )}
-                </span>
+                </div>
               )}
             </div>
 
@@ -560,6 +564,7 @@ export default function ResumeEditorPage() {
               <Button
                 variant={isDirty ? 'primary' : 'secondary'}
                 size="sm"
+                title="Save (Ctrl+S)"
                 onClick={handleSave}
                 disabled={!isDirty || saveMutation.isPending}
               >
@@ -575,7 +580,7 @@ export default function ResumeEditorPage() {
             </div>
           </div>
 
-          <div className="p-6">
+          <div className="p-6 min-w-0 overflow-x-auto">
             <ResumePreview
               libraries={data?.libraries}
               onPageCountChange={setPageCount}

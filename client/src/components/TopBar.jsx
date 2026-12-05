@@ -33,7 +33,7 @@ export default function TopBar({ onToggleSidebar }) {
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="lg:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
             aria-label="Toggle sidebar"
           >
             <Menu className="h-5 w-5" />

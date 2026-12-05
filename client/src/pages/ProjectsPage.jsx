@@ -293,13 +293,13 @@ export default function ProjectsPage() {
             required
             value={form.title}
             onChange={handleChange('title')}
-            placeholder="Enter project title"
+            placeholder="Enter project name"
           />
           <Input
             label="Short Description"
             value={form.description}
             onChange={handleChange('description')}
-            placeholder="Enter short description"
+            placeholder="Describe the project in one or two lines"
           />
           <div className="space-y-2">
             <label className="block text-sm font-medium text-slate-700">
@@ -315,7 +315,7 @@ export default function ProjectsPage() {
                     type="text"
                     value={bullet}
                     onChange={(e) => handleBulletChange(idx, e.target.value)}
-                    placeholder="Enter bullet point"
+                    placeholder="Describe what you built or improved"
                     className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   />
                   <button
@@ -338,7 +338,7 @@ export default function ProjectsPage() {
             label="Tech Stack"
             value={form.techStackText}
             onChange={handleChange('techStackText')}
-            placeholder="Enter tech stack"
+            placeholder="Type a technology, press Enter"
           />
           <div className="grid grid-cols-2 gap-4">
             <Input

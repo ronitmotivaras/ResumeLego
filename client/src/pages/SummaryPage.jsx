@@ -259,7 +259,7 @@ export default function SummaryPage() {
             maxLength={60}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Enter summary label"
+            placeholder="Enter a name for this summary"
           />
           <div className="space-y-1">
             <div className="flex items-center justify-between">
@@ -274,7 +274,7 @@ export default function SummaryPage() {
               maxLength={600}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Write a concise professional summary..."
+              placeholder="Write your summary"
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
             />
           </div>

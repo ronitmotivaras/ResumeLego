@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Mail, Phone, MapPin, Globe, Code } from 'lucide-react';
+import { normalizeLink } from '../../utils/linkUtils';
+import { resolveSectionItem } from './itemMergeUtils';
 
 function LinkedinIcon({ className = 'h-3 w-3 shrink-0' }) {
   return (
@@ -204,45 +206,132 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
           const isLeft = layout === 'left';
 
           const seen = new Set();
-          const findVal = (key, label) => {
-            if (profile[key]?.trim()) return profile[key].trim();
-            const custom = (profile.customFields || []).find(
-              (cf) => cf.label?.trim().toLowerCase() === label.toLowerCase() && cf.value?.trim()
-            );
-            return custom ? custom.value.trim() : '';
-          };
+          const contactOrder = Array.isArray(cfg.contactOrder) && cfg.contactOrder.length === 3
+            ? cfg.contactOrder
+            : ['email', 'phone', 'location'];
+          const linksOrder = Array.isArray(cfg.linksOrder) && cfg.linksOrder.length === 3
+            ? cfg.linksOrder
+            : ['linkedin', 'github', 'portfolio'];
 
           const isOn = (key, defaultOn) =>
             vf[key] !== undefined ? vf[key] : defaultOn;
 
-          const items = [];
-          const pushItem = (key, rawVal, label, Icon, isLink = false) => {
-            const trimmed = rawVal?.trim();
-            if (!trimmed) return;
-            const norm = trimmed.toLowerCase();
-            if (seen.has(norm)) return;
-            seen.add(norm);
+          const rv = cfg.resumeValues || {};
+          const getVal = (key, fallback) =>
+            rv[key] !== undefined ? rv[key] : fallback;
 
-            let display = trimmed;
-            let href = null;
-            if (key === 'email') {
-              href = `mailto:${trimmed}`;
-            } else if (isLink) {
-              href = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-              display = linkTextMode === 'short' ? label : trimmed;
-            }
-
-            items.push({ key, display, href, Icon });
+          const contactLine = [];
+          const contactMap = {
+            email: () => {
+              const v = getVal('email', profile.email)?.trim();
+              if (!v || !isOn('email', true)) return null;
+              return { key: 'email', display: v, href: `mailto:${v}`, Icon: Mail };
+            },
+            phone: () => {
+              const v = getVal('phone', profile.phone)?.trim();
+              if (!v || !isOn('phone', true)) return null;
+              return { key: 'phone', display: v, href: null, Icon: Phone };
+            },
+            location: () => {
+              const v = getVal('location', profile.location)?.trim();
+              if (!v || !isOn('location', true)) return null;
+              return { key: 'location', display: v, href: null, Icon: MapPin };
+            },
           };
+          for (const k of contactOrder) {
+            const item = contactMap[k]?.();
+            if (item && !seen.has(item.display.toLowerCase())) {
+              seen.add(item.display.toLowerCase());
+              contactLine.push(item);
+            }
+          }
 
-          if (isOn('email', true)) pushItem('email', profile.email, 'Email', Mail, false);
-          if (isOn('phone', true)) pushItem('phone', profile.phone, 'Phone', Phone, false);
-          if (isOn('location', true)) pushItem('location', profile.location, 'Location', MapPin, false);
-          if (isOn('linkedin', true)) pushItem('linkedin', findVal('linkedin', 'LinkedIn'), 'LinkedIn', LinkedinIcon, true);
-          if (isOn('github', true)) pushItem('github', findVal('github', 'GitHub'), 'GitHub', GithubIcon, true);
-          if (isOn('portfolio', false)) pushItem('portfolio', findVal('portfolio', 'Portfolio'), 'Portfolio', Globe, true);
-          if (isOn('leetcode', false)) pushItem('leetcode', findVal('leetcode', 'LeetCode'), 'LeetCode', Code, true);
-          if (isOn('hackerrank', false)) pushItem('hackerrank', findVal('hackerrank', 'HackerRank'), 'HackerRank', Code, true);
+          const linksLine = [];
+          const linkMap = {
+            linkedin: { label: 'LinkedIn', raw: getVal('linkedin', profile.linkedin), Icon: LinkedinIcon, defaultOn: true },
+            github: { label: 'GitHub', raw: getVal('github', profile.github), Icon: GithubIcon, defaultOn: true },
+            portfolio: { label: 'Portfolio', raw: getVal('portfolio', profile.portfolio), Icon: Globe, defaultOn: false },
+          };
+          for (const k of linksOrder) {
+            const meta = linkMap[k];
+            if (!meta || !isOn(k, meta.defaultOn)) continue;
+            const norm = normalizeLink(k, meta.raw);
+            if (!norm.valid || seen.has(norm.href.toLowerCase())) continue;
+            seen.add(norm.href.toLowerCase());
+            linksLine.push({
+              key: k,
+              display: linkTextMode === 'short' ? meta.label : norm.display,
+              href: norm.href,
+              Icon: meta.Icon,
+            });
+          }
+
+          const allCustomFields = [
+            ...(profile.customFields || []),
+            ...(Array.isArray(cfg.resumeCustomLinks) ? cfg.resumeCustomLinks : []),
+          ];
+          const rawCustom = allCustomFields.map((cf, idx) => ({
+            key: `custom_${cf._id || idx}`,
+            label: cf.label?.trim() || 'Link',
+            raw: cf.value,
+          }));
+          const savedOtherOrder = Array.isArray(cfg.otherLinksOrder) ? cfg.otherLinksOrder : [];
+          const customByKey = new Map(rawCustom.map((c) => [c.key, c]));
+          const orderedCustom = [
+            ...savedOtherOrder.map((k) => customByKey.get(k)).filter(Boolean),
+            ...rawCustom.filter((c) => !savedOtherOrder.includes(c.key)),
+          ];
+          for (const cf of orderedCustom) {
+            if (!isOn(cf.key, false)) continue;
+            const norm = normalizeLink('custom', cf.raw);
+            if (!norm.valid || seen.has(norm.href.toLowerCase())) continue;
+            seen.add(norm.href.toLowerCase());
+            linksLine.push({
+              key: cf.key,
+              display: linkTextMode === 'short' ? cf.label : norm.display,
+              href: norm.href,
+              Icon: Code,
+            });
+          }
+
+          const renderLine = (lineItems) => (
+            <div
+              style={{ ...fontCss(fonts.small), color: '#475569', marginTop: '4px' }}
+              className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 ${
+                isLeft ? 'justify-start' : 'justify-center'
+              }`}
+            >
+              {lineItems.map((item, idx) => {
+                const Icon = item.Icon;
+                const content = (
+                  <span className="inline-flex items-center gap-1">
+                    {showIcons && Icon && <Icon className="h-3 w-3 shrink-0" />}
+                    <span>{item.display}</span>
+                  </span>
+                );
+                return (
+                  <span key={item.key} className="inline-flex items-center gap-3">
+                    {!showIcons && idx > 0 && separator !== ' ' && (
+                      <span className="text-slate-300">{separator}</span>
+                    )}
+                    {item.href ? (
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:underline"
+                      >
+                        {content}
+                      </a>
+                    ) : (
+                      content
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          );
 
           return (
             <header
@@ -257,63 +346,35 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
                 textAlign: isLeft ? 'left' : 'center',
               }}
             >
-              {cfg.showName !== false && (
+              {cfg.showName !== false && getVal('fullName', profile.fullName)?.trim() && (
                 <div style={{ ...fontCss(fonts.name), color: isModern ? accent : '#0f172a' }}>
-                  {profile.fullName || 'Your Name'}
+                  {getVal('fullName', profile.fullName).trim()}
                 </div>
               )}
-              {cfg.showHeadline !== false && profile.headline?.trim() && (
+              {cfg.showHeadline === true && rv.headline?.trim() && (
                 <div style={{ ...fontCss(fonts.subHeading), color: '#475569', marginTop: '2px' }}>
-                  {profile.headline}
+                  {rv.headline.trim()}
                 </div>
               )}
-              {items.length > 0 && (
-                <div
-                  style={{ ...fontCss(fonts.small), color: '#475569', marginTop: '4px' }}
-                  className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 ${
-                    isLeft ? 'justify-start' : 'justify-center'
-                  }`}
-                >
-                  {items.map((item, idx) => {
-                    const Icon = item.Icon;
-                    const content = (
-                      <span className="inline-flex items-center gap-1">
-                        {showIcons && Icon && <Icon className="h-3 w-3 shrink-0" />}
-                        <span>{item.display}</span>
-                      </span>
-                    );
-                    return (
-                      <span key={item.key} className="inline-flex items-center gap-3">
-                        {!showIcons && idx > 0 && separator !== ' ' && (
-                          <span className="text-slate-300">{separator}</span>
-                        )}
-                        {item.href ? (
-                          <a
-                            href={item.href}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="hover:underline"
-                          >
-                            {content}
-                          </a>
-                        ) : (
-                          content
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
+              {contactLine.length > 0 && renderLine(contactLine)}
+              {linksLine.length > 0 && renderLine(linksLine)}
             </header>
           );
         }
 
+        const localSummary = cfg.localItems?.[0];
+        const resolvedSummary = resolveSectionItem(cfg.summaryId, summaryMap, cfg);
         const summaryText =
           cfg.summaryOverride?.trim() ||
-          summaryMap.get(cfg.summaryId)?.text ||
+          localSummary?.content?.trim() ||
+          localSummary?.text?.trim() ||
+          resolvedSummary?.text ||
+          resolvedSummary?.content ||
           '';
-        if (effectiveType === 'summary' && summaryText) {
+        if (effectiveType === 'summary') {
+          if (!summaryText) {
+            return renderEmptyPlaceholder('No summary added yet. Add one in the settings.');
+          }
           return (
             <section
               key={sec.id}
@@ -326,11 +387,35 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
           );
         }
 
+        function renderEmptyPlaceholder(text) {
+          return (
+          <section
+            key={sec.id}
+            id={`preview-section-${sec.id}`}
+            onClick={() => handleSelectFromPreview(sec.id)}
+            className="cursor-pointer hover:outline hover:outline-1 hover:outline-slate-300 rounded print:hidden"
+            style={{ marginBottom: `${theme.sectionGap ?? theme.sectionSpacing ?? 12}pt` }}
+          >
+            <h2 style={headingStyle}>{sec.title}</h2>
+            <div className="mt-1.5 flex items-center justify-between gap-2 rounded border border-dashed border-slate-300 bg-slate-50/70 px-2.5 py-2 text-[11px] text-slate-400">
+              <span>{text}</span>
+              <span className="shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                Editor only
+              </span>
+            </div>
+          </section>
+          );
+        }
+
         if (effectiveType === 'skills') {
+          const localGroups = Array.isArray(cfg.localItems) ? cfg.localItems : [];
+          const localGroupMap = new Map(localGroups.map((g) => [g._id, g]));
           const selectedGroups = (cfg.skillGroupIds || [])
-            .map((id) => skillGroupMap.get(id))
+            .map((id) => localGroupMap.get(id) || resolveSectionItem(id, skillGroupMap, cfg))
             .filter(Boolean);
-          if (selectedGroups.length === 0) return null;
+          if (selectedGroups.length === 0) {
+            return renderEmptyPlaceholder('No skill groups added yet. Add them in the settings.');
+          }
           const hidden = cfg.hiddenSkillIds || [];
           const displayMode = cfg.skillDisplayMode || 'grouped';
 
@@ -352,7 +437,18 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
               ) : (
                 <div className="space-y-1">
                   {selectedGroups.map((g) => {
-                    const visibleSkills = (g.skillIds || []).filter(
+                    const order = cfg.skillOrder?.[g._id];
+                    const extraSkills = cfg.extraSkillsByGroup?.[g._id] || [];
+                    const rawSkills = [...(g.skillIds || []), ...extraSkills];
+                    const orderedSkills = Array.isArray(order)
+                      ? [
+                          ...order
+                            .map((id) => rawSkills.find((s) => s._id === id))
+                            .filter(Boolean),
+                          ...rawSkills.filter((s) => !order.includes(s._id)),
+                        ]
+                      : rawSkills;
+                    const visibleSkills = orderedSkills.filter(
                       (s) => !hidden.includes(s._id)
                     );
                     return (
@@ -375,9 +471,11 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
 
         if (effectiveType === 'experience') {
           const items = (cfg.experienceIds || [])
-            .map((id) => expMap.get(id))
+            .map((id) => resolveSectionItem(id, expMap, cfg))
             .filter(Boolean);
-          if (items.length === 0) return null;
+          if (items.length === 0) {
+            return renderEmptyPlaceholder('No entries added yet. Add them in the settings.');
+          }
           const hiddenDetails = cfg.hiddenDetailsIds || [];
 
           return (
@@ -418,9 +516,11 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
 
         if (effectiveType === 'projects') {
           const items = (cfg.projectIds || [])
-            .map((id) => projectMap.get(id))
+            .map((id) => resolveSectionItem(id, projectMap, cfg))
             .filter(Boolean);
-          if (items.length === 0) return null;
+          if (items.length === 0) {
+            return renderEmptyPlaceholder('No entries added yet. Add them in the settings.');
+          }
           const hiddenDetails = cfg.hiddenDetailsIds || [];
 
           return (
@@ -472,9 +572,11 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
 
         if (effectiveType === 'education') {
           const items = (cfg.educationIds || [])
-            .map((id) => eduMap.get(id))
+            .map((id) => resolveSectionItem(id, eduMap, cfg))
             .filter(Boolean);
-          if (items.length === 0) return null;
+          if (items.length === 0) {
+            return renderEmptyPlaceholder('No entries added yet. Add them in the settings.');
+          }
 
           return (
             <section
@@ -493,9 +595,11 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
                       </span>
                       <span style={fontCss(fonts.body)}> — {ed.institution}</span>
                       {ed.grade && (
-                        <span style={{ ...fontCss(fonts.small), color: '#475569' }}>
-                          {' '}
-                          ({ed.grade})
+                        <span
+                          style={{ ...fontCss(fonts.small), color: '#64748b' }}
+                          className="ml-2 whitespace-nowrap"
+                        >
+                          {ed.grade}
                         </span>
                       )}
                     </div>
@@ -514,9 +618,11 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
         if (effectiveType === 'collection') {
           const col = collectionMap.get(sec.collectionId);
           const items = (cfg.itemIds || [])
-            .map((id) => collectionItemMap.get(id))
+            .map((id) => resolveSectionItem(id, collectionItemMap, cfg))
             .filter(Boolean);
-          if (!col || items.length === 0) return null;
+          if (!col || items.length === 0) {
+            return renderEmptyPlaceholder('No entries added yet. Add them in the settings.');
+          }
 
           return (
             <section
