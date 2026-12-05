@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { Plus, X, ExternalLink, Pencil, RotateCcw, BookmarkPlus, Briefcase, FolderGit2, GraduationCap, AlignLeft } from 'lucide-react';
 import { AddedItemCard, LibraryItemCard } from './SectionCardParts';
 import SkillGroupDialogForm from './SkillGroupDialogForm';
+import OtherLinkDialogForm from './OtherLinkDialogForm';
 import SummaryDialogForm from './SummaryDialogForm';
 import { profileApi } from '../../api/libraryApi';
 import ItemFormDrawer from '../../components/ItemFormDrawer';
@@ -94,14 +95,27 @@ function AddableSectionPanel({
                         {getLabel(item)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeItem(id)}
-                      className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
-                      aria-label={`Remove ${getLabel(item)}`}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {!isLocal && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenOverride?.(item)}
+                          aria-label="Edit for this resume"
+                          title="Edit for this resume"
+                          className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeItem(id)}
+                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                        aria-label={`Remove ${getLabel(item)}`}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   {(isLocal || hasOverride) && (
@@ -114,37 +128,29 @@ function AddableSectionPanel({
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-3 pl-6 pt-0.5">
-                    {isLocal ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => onOpenEditLocal?.(item)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-indigo-600 cursor-pointer"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onSaveLocalToLibrary?.(item)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer"
-                        >
-                          <BookmarkPlus className="h-3 w-3" />
-                          Save to Library
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => onOpenOverride?.(item)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-indigo-600 cursor-pointer"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Edit for this resume
-                        </button>
-                        {hasOverride && (
+                  {(isLocal || hasOverride) && (
+                    <div className="flex flex-wrap items-center gap-3 pl-6 pt-0.5">
+                      {isLocal ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onOpenEditLocal?.(item)}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-indigo-600 cursor-pointer"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSaveLocalToLibrary?.(item)}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                          >
+                            <BookmarkPlus className="h-3 w-3" />
+                            Save to Library
+                          </button>
+                        </>
+                      ) : (
+                        hasOverride && (
                           <button
                             type="button"
                             onClick={() => onResetOverride?.(id)}
@@ -153,10 +159,10 @@ function AddableSectionPanel({
                             <RotateCcw className="h-3 w-3" />
                             Reset to Library version
                           </button>
-                        )}
-                      </>
-                    )}
-                  </div>
+                        )
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             }}
@@ -216,7 +222,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
   const queryClient = useQueryClient();
   const { openSectionId, closeSection } = useEditorUIStore();
   const [headerEdit, setHeaderEdit] = useState(null);
-  const [newLink, setNewLink] = useState(null);
+  const [addLinkDialogOpen, setAddLinkDialogOpen] = useState(false);
   const [newSkillGroupOpen, setNewSkillGroupOpen] = useState(false);
   const [addingSkillToGroup, setAddingSkillToGroup] = useState(null);
   const [summaryDialog, setSummaryDialog] = useState(null);
@@ -669,72 +675,13 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setNewLink({ label: '', value: '' })}
+                  onClick={() => setAddLinkDialogOpen(true)}
                   className="text-[11px] font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
                 >
                   + Add link
                 </button>
               </div>
             </div>
-            {newLink && (
-              <div className="mb-2 space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
-                <input
-                  type="text"
-                  autoFocus
-                  value={newLink.label}
-                  onChange={(e) => setNewLink({ ...newLink, label: e.target.value })}
-                  placeholder="Enter link name"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={newLink.value}
-                  onChange={(e) => setNewLink({ ...newLink, value: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const label = newLink.label.trim();
-                      const value = newLink.value.trim();
-                      if (!label || !value) return;
-                      const id = `rc_${Date.now()}`;
-                      const existing = Array.isArray(cfg.resumeCustomLinks) ? cfg.resumeCustomLinks : [];
-                      updateSectionConfig(section.id, {
-                        resumeCustomLinks: [...existing, { _id: id, label, value }],
-                        visibleFields: { ...visibleFields, [`custom_${id}`]: true },
-                      });
-                      setNewLink(null);
-                    } else if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setNewLink(null);
-                    }
-                  }}
-                  placeholder="URL or username"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                />
-                <div className="flex justify-end gap-1.5">
-                  <Button size="sm" variant="secondary" onClick={() => setNewLink(null)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const label = newLink.label.trim();
-                      const value = newLink.value.trim();
-                      if (!label || !value) return;
-                      const id = `rc_${Date.now()}`;
-                      const existing = Array.isArray(cfg.resumeCustomLinks) ? cfg.resumeCustomLinks : [];
-                      updateSectionConfig(section.id, {
-                        resumeCustomLinks: [...existing, { _id: id, label, value }],
-                        visibleFields: { ...visibleFields, [`custom_${id}`]: true },
-                      });
-                      setNewLink(null);
-                    }}
-                  >
-                    Add
-                  </Button>
-                </div>
-              </div>
-            )}
             <div className="divide-y divide-slate-100">
               <SortableList
                 items={orderedCustom}
@@ -752,72 +699,28 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
               <span className="text-[11px] text-slate-400">Other links</span>
               <button
                 type="button"
-                onClick={() => setNewLink({ label: '', value: '' })}
+                onClick={() => setAddLinkDialogOpen(true)}
                 className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
               >
                 + Add link
               </button>
             </div>
-            {newLink && (
-              <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2.5">
-                <input
-                  type="text"
-                  autoFocus
-                  value={newLink.label}
-                  onChange={(e) => setNewLink({ ...newLink, label: e.target.value })}
-                  placeholder="Enter link name"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={newLink.value}
-                  onChange={(e) => setNewLink({ ...newLink, value: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const label = newLink.label.trim();
-                      const value = newLink.value.trim();
-                      if (!label || !value) return;
-                      const id = `rc_${Date.now()}`;
-                      const existing = Array.isArray(cfg.resumeCustomLinks) ? cfg.resumeCustomLinks : [];
-                      updateSectionConfig(section.id, {
-                        resumeCustomLinks: [...existing, { _id: id, label, value }],
-                        visibleFields: { ...visibleFields, [`custom_${id}`]: true },
-                      });
-                      setNewLink(null);
-                    } else if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setNewLink(null);
-                    }
-                  }}
-                  placeholder="URL or username"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                />
-                <div className="flex justify-end gap-1.5">
-                  <Button size="sm" variant="secondary" onClick={() => setNewLink(null)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const label = newLink.label.trim();
-                      const value = newLink.value.trim();
-                      if (!label || !value) return;
-                      const id = `rc_${Date.now()}`;
-                      const existing = Array.isArray(cfg.resumeCustomLinks) ? cfg.resumeCustomLinks : [];
-                      updateSectionConfig(section.id, {
-                        resumeCustomLinks: [...existing, { _id: id, label, value }],
-                        visibleFields: { ...visibleFields, [`custom_${id}`]: true },
-                      });
-                      setNewLink(null);
-                    }}
-                  >
-                    Add
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
+        )}
+        {addLinkDialogOpen && (
+          <OtherLinkDialogForm
+            open={addLinkDialogOpen}
+            onClose={() => setAddLinkDialogOpen(false)}
+            onSubmit={({ label, value }) => {
+              const id = `rc_${Date.now()}`;
+              const existing = Array.isArray(cfg.resumeCustomLinks) ? cfg.resumeCustomLinks : [];
+              updateSectionConfig(section.id, {
+                resumeCustomLinks: [...existing, { _id: id, label, value }],
+                visibleFields: { ...visibleFields, [`custom_${id}`]: true },
+              });
+              setAddLinkDialogOpen(false);
+            }}
+          />
         )}
       </div>
     );

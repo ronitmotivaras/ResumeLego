@@ -11,6 +11,8 @@ import {
 import Input from '../components/Input';
 import PasswordInput from '../components/PasswordInput';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -120,21 +122,14 @@ export default function AccountPage() {
   };
 
   return (
-    <div className="max-w-[640px] mx-auto space-y-6">
-      <div>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 mb-3"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to resumes
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-900">Account Settings</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Manage your login name, email, and password.
-        </p>
-      </div>
+    <PageContainer className="space-y-6">
+      <PageHeader
+        backLink={{ to: '/', label: 'Back to resumes' }}
+        title="Account settings"
+        subtitle="Manage your login name, email, and password."
+      />
 
+      <div className="max-w-[720px] space-y-6">
       <form
         onSubmit={handleProfileSubmit}
         className="bg-white rounded-xl border border-slate-200 p-6 space-y-4"
@@ -219,17 +214,18 @@ export default function AccountPage() {
           </Button>
         </div>
       </form>
+      </div>
 
       <ConfirmDialog
         isOpen={blocker.state === 'blocked'}
         onClose={() => blocker.reset()}
         onConfirm={() => blocker.proceed()}
         title="Discard changes?"
-        message="You have unsaved changes in Account Settings. If you leave now, they will be lost."
+        message="You have unsaved changes in Account settings. If you leave now, they will be lost."
         confirmLabel="Discard changes"
         variant="danger"
         defaultFocus="cancel"
       />
-    </div>
+    </PageContainer>
   );
 }

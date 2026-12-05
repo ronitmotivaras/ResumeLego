@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { X, Plus } from 'lucide-react';
 import { SECTION_ITEM_FIELDS, resolveFieldConfigKey } from '../features/resumes/itemFieldsConfig';
+import DateField from './DateField';
 
 function normalizeInitialValue(field, raw) {
   if (field.type === 'chips' || field.type === 'bullets') {
@@ -202,7 +203,15 @@ export default function ItemForm({
               )}
             </div>
 
-            {field.type === 'text' && (
+            {field.type === 'text' && (field.name === 'startDate' || field.name === 'endDate') && (
+              <DateField
+                value={val || ''}
+                onChange={(nextVal) => handleChange(field.name, nextVal)}
+                error={err}
+              />
+            )}
+
+            {field.type === 'text' && field.name !== 'startDate' && field.name !== 'endDate' && (
               <input
                 id={inputId}
                 type="text"
@@ -232,17 +241,11 @@ export default function ItemForm({
 
             {field.type === 'endDateOrPresent' && (
               <div className="space-y-1.5">
-                <input
-                  id={inputId}
-                  type="text"
+                <DateField
+                  value={val === 'Present' ? '' : val || ''}
                   disabled={val === 'Present'}
-                  value={val === 'Present' ? 'Present' : val || ''}
-                  onChange={(e) => handleChange(field.name, e.target.value)}
-                  placeholder={field.placeholder}
-                  aria-invalid={Boolean(err)}
-                  className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 ${
-                    err ? 'border-rose-400' : 'border-slate-200'
-                  }`}
+                  onChange={(nextVal) => handleChange(field.name, nextVal)}
+                  error={err}
                 />
                 <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
                   <input

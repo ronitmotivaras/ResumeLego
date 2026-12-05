@@ -5,12 +5,15 @@ import toast from 'react-hot-toast';
 import { skillGroupsApi, skillsApi } from '../api/libraryApi';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
 export default function SkillGroupsPage({ embedded = false }) {
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -188,21 +191,34 @@ export default function SkillGroupsPage({ embedded = false }) {
     }
   };
 
-  return (
-    <div className="max-w-4xl mx-auto">
-      {!embedded && <LibraryBreadcrumb current="Skill Groups" />}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Skill Groups</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Group skills by role (e.g. &quot;AI&quot;, &quot;MERN&quot;) and set their display order.
-          </p>
+  const content = (
+    <>
+      {!embedded ? (
+        <PageHeader
+          backLink={{ to: '/library', label: 'Back to library' }}
+          title="Skill groups"
+          subtitle="Group skills by role (e.g. &quot;AI&quot;, &quot;MERN&quot;) and set their display order."
+          actions={
+            <Button onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              New group
+            </Button>
+          }
+        />
+      ) : (
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Skill groups</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Group skills by role (e.g. &quot;AI&quot;, &quot;MERN&quot;) and set their display order.
+            </p>
+          </div>
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            New group
+          </Button>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          New Group
-        </Button>
-      </div>
+      )}
 
       {isLoading ? (
         <div className="mt-6 text-sm text-slate-500">Loading skill groups...</div>
@@ -212,7 +228,21 @@ export default function SkillGroupsPage({ embedded = false }) {
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          {orderedGroups.map((group) => (
+          {groups.length > 5 && (
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search groups"
+              aria-label="Search groups"
+              className="w-full sm:w-64 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            />
+          )}
+          {orderedGroups
+            .filter((g) =>
+              g.name.toLowerCase().includes(search.trim().toLowerCase())
+            )
+            .map((group) => (
             <div
               key={group._id}
               draggable
@@ -350,6 +380,8 @@ export default function SkillGroupsPage({ embedded = false }) {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </div>
+    </>
   );
+
+  return embedded ? content : <PageContainer>{content}</PageContainer>;
 }

@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { skillsApi } from '../api/libraryApi';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
@@ -85,8 +87,20 @@ export default function SkillsPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <LibraryBreadcrumb current="Skills" />
+    <PageContainer>
+      <PageHeader
+        backLink={{ to: '/library', label: 'Back to library' }}
+        title="Skills"
+        subtitle="Add individual skills once, then organize them into skill groups."
+        actions={
+          subTab === 'skills' ? (
+            <Button onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Add skill
+            </Button>
+          ) : null
+        }
+      />
       <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 mb-5">
         <button
           type="button"
@@ -133,7 +147,7 @@ export default function SkillsPage() {
         <div className="mt-6 text-sm text-slate-500">Loading skills...</div>
       ) : skills.length === 0 ? (
         <div className="mt-6 bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          No skills yet. Click &quot;Add Skill&quot; to create your first skill.
+          No skills yet. Click &quot;Add skill&quot; to create your first skill.
         </div>
       ) : (
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -172,7 +186,7 @@ export default function SkillsPage() {
       <Modal
         isOpen={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit Skill' : 'Add Skill'}
+        title={editing ? 'Edit skill' : 'Add skill'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
@@ -196,7 +210,7 @@ export default function SkillsPage() {
               type="submit"
               disabled={createMutation.isPending || updateMutation.isPending}
             >
-              {editing ? 'Save Changes' : 'Add Skill'}
+              {editing ? 'Save changes' : 'Add skill'}
             </Button>
           </div>
         </form>
@@ -214,6 +228,6 @@ export default function SkillsPage() {
       />
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

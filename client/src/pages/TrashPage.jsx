@@ -6,6 +6,10 @@ import { resumeApi } from '../api/resumeApi';
 import { formatLastEdited, formatFullDateTime } from '../utils/formatLastEdited';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
+import { formatCount } from '../constants/starterCollections';
+import { useSelectMode } from '../utils/useSelectMode';
 
 function getDaysLeft(dateStr) {
   const diffDays = Math.floor(
@@ -18,8 +22,13 @@ export default function TrashPage() {
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState([]);
+  const {
+    selectMode,
+    selectedIds,
+    enterSelectMode,
+    exitSelectMode,
+    toggleSelect,
+  } = useSelectMode();
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [, setTick] = useState(0);
@@ -64,20 +73,13 @@ export default function TrashPage() {
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to empty trash'),
   });
 
-  const toggleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
-
   const handleBulkDelete = async () => {
     setIsBulkDeleting(true);
     try {
       await Promise.all(selectedIds.map((id) => resumeApi.permanentDelete(id)));
       queryClient.invalidateQueries({ queryKey: ['resumes-trash'] });
-      toast.success(`Deleted ${selectedIds.length} resume(s) forever`);
-      setSelectedIds([]);
-      setSelectMode(false);
+      toast.success(`Deleted ${formatCount(selectedIds.length, 'resume', 'resumes')} forever`);
+      exitSelectMode();
       setConfirmBulkDelete(false);
     } catch {
       toast.error('Failed to delete some resumes');
@@ -87,60 +89,54 @@ export default function TrashPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Trash</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Items are deleted forever after 30 days.
-          </p>
-        </div>
-        {resumes.length > 0 && (
-          <div className="flex items-center gap-2">
-            {selectMode ? (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setSelectMode(false);
-                    setSelectedIds([]);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={selectedIds.length === 0}
-                  onClick={() => setConfirmBulkDelete(true)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete forever ({selectedIds.length})
-                </Button>
-              </>
-            ) : (
+    <PageContainer>
+      <PageHeader
+        title="Trash"
+        subtitle="Items are deleted forever after 30 days."
+        actions={
+          resumes.length > 0 &&
+          (selectMode ? (
+            <>
+              <span className="text-sm text-slate-600" aria-live="polite">
+                {selectedIds.length} selected
+              </span>
+              <Button variant="secondary" size="sm" onClick={exitSelectMode}>
+                Cancel
+              </Button>
+              <Button
+                variant="dangerOutline"
+                size="sm"
+                disabled={selectedIds.length === 0}
+                onClick={() => setConfirmBulkDelete(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete forever ({selectedIds.length})
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" size="sm" onClick={enterSelectMode}>
+                Select
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => {
-                  setSelectMode(true);
-                  setSelectedIds([]);
-                }}
+                onClick={() => setConfirmEmpty(true)}
               >
-                Select
+                Empty trash
               </Button>
-            )}
-          </div>
-        )}
-      </div>
+            </>
+          ))
+        }
+      />
 
       {isLoading ? (
         <div className="mt-6 text-sm text-slate-500">Loading trash...</div>
       ) : resumes.length === 0 ? (
         <div className="mt-6 bg-white rounded-xl border border-slate-200 p-10 text-center">
           <Trash2 className="h-10 w-10 text-slate-300 mx-auto" />
-          <p className="mt-3 text-sm text-slate-600">Trash is empty</p>
+          <p className="mt-3 text-sm font-medium text-slate-900">Trash is empty</p>
+          <p className="mt-1 text-sm text-slate-500">Deleted items stay here for 30 days.</p>
         </div>
       ) : (
         <div className="mt-6 space-y-3">
@@ -180,7 +176,7 @@ export default function TrashPage() {
                 </Button>
                 <Button
                   size="sm"
-                  variant="danger"
+                  variant="dangerOutline"
                   onClick={() => setDeleteTarget(r)}
                 >
                   Delete forever
@@ -218,11 +214,11 @@ export default function TrashPage() {
         onClose={() => setConfirmBulkDelete(false)}
         onConfirm={handleBulkDelete}
         title="Delete selected forever?"
-        message={`${selectedIds.length} resume(s) will be permanently deleted. This cannot be undone.`}
+        message={`${formatCount(selectedIds.length, 'resume', 'resumes')} will be permanently deleted. This cannot be undone.`}
         confirmLabel="Delete forever"
         variant="danger"
         isLoading={isBulkDeleting}
       />
-    </div>
+    </PageContainer>
   );
 }

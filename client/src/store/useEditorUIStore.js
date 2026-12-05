@@ -21,7 +21,7 @@ function saveSidebarPref(open) {
 }
 
 export const MIN_ZOOM = 25;
-export const MAX_ZOOM = 300;
+export const MAX_ZOOM = 200;
 const clampZoom = (z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z)));
 
 export const useEditorUIStore = create((set, get) => ({
@@ -34,6 +34,12 @@ export const useEditorUIStore = create((set, get) => ({
   zoom: 100,
   fitMode: 'width', // 'width' | 'page' | 'manual'
   computedScale: 1,
+  pageCount: 1,
+  showMarginGuides: false,
+  hoveredTextStyle: null,
+  setPageCount: (pageCount) => set({ pageCount }),
+  setShowMarginGuides: (showMarginGuides) => set({ showMarginGuides }),
+  setHoveredTextStyle: (hoveredTextStyle) => set({ hoveredTextStyle }),
 
   toggleSidebar: () =>
     set((state) => {

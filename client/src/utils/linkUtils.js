@@ -50,3 +50,38 @@ export function normalizeLink(type, raw) {
   const display = href.replace(/^https?:\/\//i, '');
   return { valid: true, href, display, error: '' };
 }
+
+export function validateOptionalWebLink(raw) {
+  if (!raw || typeof raw !== 'string') return { valid: true, value: '', error: '' };
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: true, value: '', error: '' };
+  if (trimmed.length > 300) {
+    return { valid: false, value: trimmed, error: 'Enter a valid link' };
+  }
+  if (/\s/.test(trimmed)) {
+    return { valid: false, value: trimmed, error: 'Enter a valid link' };
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return { valid: false, value: trimmed, error: 'Enter a valid link' };
+  }
+  const norm = normalizeLink('custom', trimmed);
+  if (!norm.valid) {
+    return { valid: false, value: trimmed, error: 'Enter a valid link' };
+  }
+  return { valid: true, value: norm.href, error: '' };
+}
+
+export function resolveProjectLinks(project) {
+  if (!project) return { githubLink: '', liveLink: '' };
+  const githubLink = (project.githubLink || '').trim();
+  const liveLink = (project.liveLink || '').trim();
+  if (githubLink || liveLink) {
+    return { githubLink, liveLink };
+  }
+  const legacy = (project.link || '').trim();
+  if (!legacy) return { githubLink: '', liveLink: '' };
+  if (legacy.toLowerCase().includes('github.com')) {
+    return { githubLink: legacy, liveLink: '' };
+  }
+  return { githubLink: '', liveLink: legacy };
+}

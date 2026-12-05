@@ -6,7 +6,10 @@ import { educationApi } from '../api/libraryApi';
 import { formatMonth } from '../utils/formatMonth';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
+import DateField from '../components/DateField';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
@@ -111,20 +114,18 @@ export default function EducationPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <LibraryBreadcrumb current="Education" />
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Education</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Your degrees, universities, and certifications.
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add Education
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        backLink={{ to: '/library', label: 'Back to library' }}
+        title="Education"
+        subtitle="Your degrees, universities, and certifications."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add education
+          </Button>
+        }
+      />
 
       {isLoading ? (
         <div className="mt-6 text-sm text-slate-500">Loading education...</div>
@@ -180,7 +181,7 @@ export default function EducationPage() {
       <Modal
         isOpen={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit Education' : 'Add Education'}
+        title={editing ? 'Edit education' : 'Add education'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
@@ -204,17 +205,15 @@ export default function EducationPage() {
               onChange={handleChange('field')}
               placeholder="Enter field of study"
             />
-            <Input
-              label="Start Month"
-              type="month"
+            <DateField
+              label="Start date"
               value={form.startDate}
-              onChange={handleChange('startDate')}
+              onChange={(val) => setForm((prev) => ({ ...prev, startDate: val }))}
             />
-            <Input
-              label="End Month"
-              type="month"
+            <DateField
+              label="End date"
               value={form.endDate}
-              onChange={handleChange('endDate')}
+              onChange={(val) => setForm((prev) => ({ ...prev, endDate: val }))}
             />
           </div>
           <Input
@@ -231,7 +230,7 @@ export default function EducationPage() {
               type="submit"
               disabled={createMutation.isPending || updateMutation.isPending}
             >
-              {editing ? 'Save Changes' : 'Add Education'}
+              {editing ? 'Save changes' : 'Add education'}
             </Button>
           </div>
         </form>
@@ -247,6 +246,6 @@ export default function EducationPage() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </div>
+    </PageContainer>
   );
 }

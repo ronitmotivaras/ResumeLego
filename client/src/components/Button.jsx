@@ -15,6 +15,8 @@ export default function Button({
     secondary:
       'bg-white text-slate-700 border border-slate-300 shadow-2xs hover:bg-slate-50 hover:border-slate-400 focus:ring-slate-400',
     danger: 'bg-red-600 text-white shadow-xs hover:bg-red-700 focus:ring-red-600',
+    dangerOutline:
+      'bg-white text-red-600 border border-red-300 shadow-2xs hover:bg-red-50 hover:border-red-400 focus:ring-red-400 disabled:text-slate-400 disabled:border-slate-200 disabled:bg-slate-50 disabled:opacity-100',
     ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:ring-slate-400',
   };
 

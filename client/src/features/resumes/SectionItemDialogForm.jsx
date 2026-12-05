@@ -5,6 +5,8 @@ import ChipInput from '../../components/ChipInput';
 import BulletListEditor from '../../components/BulletListEditor';
 import DateField, { compareDateValues } from '../../components/DateField';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import ProjectDialogForm from './ProjectDialogForm';
+import CollectionItemDialogForm from './CollectionItemDialogForm';
 
 const SUBTITLES = {
   experience: 'Add a job to this resume.',
@@ -22,6 +24,7 @@ export default function SectionItemDialogForm({
   title,
   mode = 'create',
   sectionType,
+  collection = null,
   initialValues = {},
   showSaveToLibrary = true,
   defaultSaveToLibrary = true,
@@ -30,6 +33,35 @@ export default function SectionItemDialogForm({
   onSubmit,
   onClose,
 }) {
+  if (sectionType === 'projects') {
+    return (
+      <ProjectDialogForm
+        open={open}
+        mode={mode}
+        context="resume"
+        isLibraryItem={isLibraryItem}
+        initialValues={initialValues}
+        isSubmitting={isSubmitting}
+        onSubmit={onSubmit}
+        onClose={onClose}
+      />
+    );
+  }
+  if (sectionType === 'collection') {
+    return (
+      <CollectionItemDialogForm
+        open={open}
+        mode={mode}
+        context="resume"
+        collection={collection}
+        isLibraryItem={isLibraryItem}
+        initialValues={initialValues}
+        isSubmitting={isSubmitting}
+        onSubmit={onSubmit}
+        onClose={onClose}
+      />
+    );
+  }
   const formId = useId();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saveToLibrary, setSaveToLibrary] = useState(defaultSaveToLibrary);

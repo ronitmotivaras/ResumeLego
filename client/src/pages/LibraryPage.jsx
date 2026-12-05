@@ -9,6 +9,9 @@ import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
+import { useSelectMode } from '../utils/useSelectMode';
 
 export default function LibraryPage() {
   const navigate = useNavigate();
@@ -28,8 +31,14 @@ export default function LibraryPage() {
   const collections = data?.collections || [];
 
   const [search, setSearch] = useState('');
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState([]);
+  const {
+    selectMode,
+    selectedIds,
+    enterSelectMode,
+    exitSelectMode,
+    toggleSelect,
+    toggleSelectAll,
+  } = useSelectMode();
   const [menuId, setMenuId] = useState(null);
 
   const [isNewOpen, setIsNewOpen] = useState(false);
@@ -49,19 +58,7 @@ export default function LibraryPage() {
     c.name.toLowerCase().includes(search.trim().toLowerCase())
   );
 
-  const toggleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
-
-  const toggleSelectAll = () => {
-    if (selectedIds.length === filtered.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(filtered.map((c) => c._id));
-    }
-  };
+  const allFilteredIds = filtered.map((c) => c._id);
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['library-summary'] });
@@ -116,8 +113,7 @@ export default function LibraryPage() {
       invalidateAll();
       setDeleteTargets(null);
       setConfirmText('');
-      setSelectedIds([]);
-      setSelectMode(false);
+      exitSelectMode();
       toast.success('Collection deleted');
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to delete'),
@@ -140,86 +136,107 @@ export default function LibraryPage() {
     !needsTypeConfirm || confirmText.trim() === requiredPhrase;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Library</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Save your career blocks once and reuse them in any resume.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {collections.length > 0 &&
-            (selectMode ? (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setSelectMode(false);
-                    setSelectedIds([]);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={selectedIds.length === 0}
-                  onClick={() =>
-                    openDelete(
-                      collections.filter((c) => selectedIds.includes(c._id))
-                    )
-                  }
-                >
-                  Delete ({selectedIds.length})
-                </Button>
-              </>
-            ) : (
+    <PageContainer className="space-y-6">
+      <PageHeader
+        title="Library"
+        subtitle="Save your career blocks once and reuse them in any resume."
+        actions={
+          selectMode ? (
+            <>
+              <span className="text-sm text-slate-600" aria-live="polite">
+                {selectedIds.length} selected
+              </span>
+              <Button variant="secondary" size="sm" onClick={exitSelectMode}>
+                Cancel
+              </Button>
               <Button
-                variant="secondary"
+                variant="dangerOutline"
                 size="sm"
+                disabled={selectedIds.length === 0}
+                onClick={() =>
+                  openDelete(
+                    collections.filter((c) => selectedIds.includes(c._id))
+                  )
+                }
+              >
+                Delete ({selectedIds.length})
+              </Button>
+            </>
+          ) : (
+            <>
+              {collections.length > 0 && (
+                <Button variant="secondary" size="sm" onClick={enterSelectMode}>
+                  Select
+                </Button>
+              )}
+              <Button
                 onClick={() => {
-                  setSelectMode(true);
-                  setSelectedIds([]);
+                  setNewTab(missingStarters.length > 0 ? 'starter' : 'custom');
+                  setNewName('');
+                  setNewStyle('entries');
+                  setNewError('');
+                  setIsNewOpen(true);
                 }}
               >
-                Select
+                <Plus className="h-4 w-4" />
+                New collection
               </Button>
-            ))}
-          <Button
-            onClick={() => {
-              setNewTab(missingStarters.length > 0 ? 'starter' : 'custom');
-              setNewName('');
-              setNewStyle('entries');
-              setNewError('');
-              setIsNewOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            New collection
-          </Button>
-        </div>
-      </div>
+            </>
+          )
+        }
+      />
 
       {/* Fixed Personal Details Card */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-            <IdCard className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-sm font-semibold text-slate-900">
-              Personal Details
+      <Link
+        to="/library/personal-details"
+        className="block bg-white rounded-xl border border-slate-200 p-5 hover:border-slate-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <div className="h-10 w-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <IdCard className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-slate-900">
+                Personal details
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                {personal.missing && personal.missing.length === 0
+                  ? 'All details filled'
+                  : `${personal.filled} of ${personal.total} details filled${
+                      personal.missing && personal.missing.length > 0
+                        ? ` · Missing: ${personal.missing.slice(0, 2).join(', ')}${
+                            personal.missing.length > 2
+                              ? ` +${personal.missing.length - 2}`
+                              : ''
+                          }`
+                        : ''
+                    }`}
+              </p>
+              <div
+                role="progressbar"
+                aria-valuenow={personal.filled}
+                aria-valuemin={0}
+                aria-valuemax={personal.total}
+                aria-label="Personal details completion"
+                className="mt-2 h-1.5 w-full max-w-xs bg-slate-100 rounded-full overflow-hidden"
+              >
+                <div
+                  className="h-full bg-slate-900 rounded-full transition-all"
+                  style={{
+                    width: `${Math.round(
+                      ((personal.filled || 0) / (personal.total || 7)) * 100
+                    )}%`,
+                  }}
+                />
+              </div>
             </div>
           </div>
-        </div>
-        <Link to="/library/personal-details">
-          <Button size="sm" variant="secondary">
+          <span className="inline-flex items-center justify-center font-medium rounded-lg bg-white text-slate-700 border border-slate-300 text-xs px-2.5 py-1.5 shrink-0">
             Edit
-          </Button>
-        </Link>
-      </div>
+          </span>
+        </div>
+      </Link>
 
       {/* Your Collections */}
       <div className="space-y-3">
@@ -231,7 +248,14 @@ export default function LibraryPage() {
                 checked={
                   filtered.length > 0 && selectedIds.length === filtered.length
                 }
-                onChange={toggleSelectAll}
+                ref={(el) => {
+                  if (el) {
+                    el.indeterminate =
+                      selectedIds.length > 0 &&
+                      selectedIds.length < filtered.length;
+                  }
+                }}
+                onChange={() => toggleSelectAll(allFilteredIds)}
                 className="rounded border-slate-300 cursor-pointer"
                 aria-label="Select all collections"
               />
@@ -310,7 +334,7 @@ export default function LibraryPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!newName.trim()) {
-              setNewError('Name is required');
+              setNewError('Enter a name');
               return;
             }
             createMutation.mutate({ name: newName.trim(), style: newStyle });
@@ -402,6 +426,6 @@ export default function LibraryPage() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </div>
+    </PageContainer>
   );
 }

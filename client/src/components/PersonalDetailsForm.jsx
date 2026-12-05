@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { useBlocker } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { profileApi } from '../api/libraryApi';
 import Input from './Input';
 import Button from './Button';
+import ConfirmDialog from './ConfirmDialog';
 import SortableList from './SortableList';
 import DragHandle from './DragHandle';
 import { normalizeLink } from '../utils/linkUtils';
@@ -86,15 +88,55 @@ export default function PersonalDetailsForm({
     return <div className="text-sm text-slate-500">Loading personal details...</div>;
   }
 
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
+  const formRef = useRef(null);
+  const blocker = useBlocker(isDirty && !onCancel);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (isDirty && !mutation.isPending) {
+          formRef.current?.requestSubmit();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDirty, mutation.isPending]);
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <>
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
-          label="Full Name"
+          label="Full name"
           value={form.fullName}
           onChange={handleChange('fullName')}
           placeholder="Enter full name"
         />
+        <div>
+          <Input
+            label="Headline (optional)"
+            value={form.headline}
+            onChange={handleChange('headline')}
+            placeholder="Enter headline"
+            maxLength={100}
+          />
+          <p className="mt-1 text-xs text-slate-500">
+            A short line under your name, for example your job title. Leave it empty if you do not want one.
+          </p>
+        </div>
         <Input
           label="Phone"
           value={form.phone}
@@ -243,17 +285,50 @@ export default function PersonalDetailsForm({
           <Plus className="h-3.5 w-3.5" />
           Add link
         </Button>
-        <div className="flex justify-end gap-2">
-          {onCancel && (
-            <Button variant="secondary" onClick={onCancel}>
-              Close
+        <div className="sticky bottom-0 bg-white pt-4 pb-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {isDirty && (
+              <>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                  Unsaved changes
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm(initialForm);
+                    onDirtyChange?.(false);
+                  }}
+                  className="text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+                >
+                  Discard
+                </button>
+              </>
+            )}
+          </div>
+          <div className="flex justify-end gap-2">
+            {onCancel && (
+              <Button variant="secondary" onClick={onCancel}>
+                Close
+              </Button>
+            )}
+            <Button type="submit" disabled={!isDirty || mutation.isPending}>
+              {mutation.isPending ? 'Saving...' : submitLabel}
             </Button>
-          )}
-          <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Saving...' : submitLabel}
-          </Button>
+          </div>
         </div>
       </div>
     </form>
+
+    <ConfirmDialog
+      isOpen={blocker.state === 'blocked'}
+      onClose={() => blocker.reset()}
+      onConfirm={() => blocker.proceed()}
+      title="Discard changes?"
+      message="You have unsaved changes in Personal details. If you leave now, they will be lost."
+      confirmLabel="Discard changes"
+      variant="danger"
+      defaultFocus="cancel"
+    />
+    </>
   );
 }

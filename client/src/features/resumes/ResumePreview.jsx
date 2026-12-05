@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { FileText } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
+import {
+  getLayoutMargins,
+  areMarginsUniform,
+  getAverageMargin,
+  LAYOUT_DEFAULTS,
+} from './layoutDefaults';
 import { Mail, Phone, MapPin, Globe, Code } from 'lucide-react';
 import { normalizeLink } from '../../utils/linkUtils';
 import { resolveSectionItem } from './itemMergeUtils';
@@ -43,63 +50,200 @@ import {
   resolveSectionType,
   resolveSectionTitle,
 } from '../../utils/sectionResolver';
+import {
+  DEFAULT_TEXT_STYLES,
+  getWholeResumeFont,
+  resolveTextColor,
+} from './typographyDefaults';
+import { resolveProjectLinks } from '../../utils/linkUtils';
+import { resolveCollectionKind } from './CollectionItemDialogForm';
 
 const A4_WIDTH_PX = 794; // 210mm at 96dpi
 const A4_HEIGHT_PX = 1123; // 297mm at 96dpi
 
-function fontCss(f) {
+function fontCss(f, wholeFont = 'Inter', accent = '#1e293b', fallbackColor = undefined, isHovered = false) {
   if (!f) return {};
-  return {
-    fontFamily: `'${f.family || 'Inter'}', sans-serif`,
+  const style = {
+    fontFamily: `'${wholeFont || 'Inter'}', sans-serif`,
     fontSize: `${f.size || 10}pt`,
     fontWeight: f.weight || '400',
+    fontStyle: f.italic ? 'italic' : 'normal',
   };
+  if (f.color) {
+    style.color = resolveTextColor(f.color, accent);
+  } else if (fallbackColor) {
+    style.color = fallbackColor;
+  }
+  if (isHovered) {
+    style.outline = '2px solid rgba(59, 130, 246, 0.55)';
+    style.outlineOffset = '2px';
+    style.borderRadius = '2px';
+  }
+  return style;
 }
 
-export default function ResumePreview({ libraries, onPageCountChange }) {
-  const { resume, selectSection } = useEditorStore();
-  const { zoom, fitMode, zoomBy, openSection, setComputedScale } = useEditorUIStore();
+export default function ResumePreview({ libraries, onPageCountChange, scrollContainerRef }) {
+  const { resume, selectSection, addSection } = useEditorStore();
+  const { zoom, fitMode, zoomBy, openSection, setComputedScale, setZoom, showMarginGuides, setPageCount, hoveredTextStyle } = useEditorUIStore();
   const containerRef = useRef(null);
+  const holderRef = useRef(null);
   const pageRef = useRef(null);
   const [scale, setScale] = useState(1);
+  const [localPageCount, setLocalPageCount] = useState(1);
+  const lastSizeRef = useRef({ w: 0, h: 0, mode: null, z: null });
+  const scaleRef = useRef(1);
+  scaleRef.current = scale;
+  const pointerAnchorRef = useRef(null);
+  const pendingAnchorRef = useRef(null);
+
+  const captureAnchor = useCallback((anchor) => {
+    const scrollEl = scrollContainerRef?.current;
+    const holderEl = holderRef.current;
+    if (!scrollEl || !holderEl) return null;
+    const scrollRect = scrollEl.getBoundingClientRect();
+    const holderRect = holderEl.getBoundingClientRect();
+    const holderLeft = holderRect.left - scrollRect.left + scrollEl.scrollLeft;
+    const holderTop = holderRect.top - scrollRect.top + scrollEl.scrollTop;
+    const oldScale = scaleRef.current || 1;
+    return {
+      contentX: (scrollEl.scrollLeft + anchor.x - holderLeft) / oldScale,
+      contentY: (scrollEl.scrollTop + anchor.y - holderTop) / oldScale,
+      anchorX: anchor.x,
+      anchorY: anchor.y,
+    };
+  }, [scrollContainerRef]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const updateScale = () => {
+    let rafId = null;
+
+    const updateScale = (force = false) => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const prev = lastSizeRef.current;
+      if (!force && prev.w === w && prev.h === h && prev.mode === fitMode && prev.z === zoom) {
+        return;
+      }
+      const modeChangedToFit = prev.mode !== fitMode && fitMode !== 'manual';
+      lastSizeRef.current = { w, h, mode: fitMode, z: zoom };
+
       let nextScale = 1;
       if (fitMode === 'manual') {
-        nextScale = zoom / 100;
+        nextScale = Math.max(0.25, Math.min(2.0, zoom / 100));
+        const scrollEl = scrollContainerRef?.current;
+        if (scrollEl) {
+          const anchor = pointerAnchorRef.current || {
+            x: scrollEl.clientWidth / 2,
+            y: scrollEl.clientHeight / 2,
+          };
+          pointerAnchorRef.current = null;
+          pendingAnchorRef.current = captureAnchor(anchor);
+        }
       } else {
-        const availW = Math.max(240, el.clientWidth - 32);
-        const availH = Math.max(320, el.clientHeight - 32);
+        const availW = Math.max(240, w - 32);
+        const availH = Math.max(320, h - 32);
         if (fitMode === 'page') {
-          nextScale = Math.max(0.3, Math.min(availW / A4_WIDTH_PX, availH / A4_HEIGHT_PX, 1.5));
+          nextScale = Math.max(0.25, Math.min(availW / A4_WIDTH_PX, availH / A4_HEIGHT_PX, 2.0));
         } else {
-          nextScale = Math.max(0.3, Math.min(availW / A4_WIDTH_PX, 1.5));
+          nextScale = Math.max(0.25, Math.min(availW / A4_WIDTH_PX, 2.0));
+        }
+        if (modeChangedToFit) {
+          pendingAnchorRef.current = { type: 'top' };
         }
       }
       setScale(nextScale);
       setComputedScale(nextScale);
     };
-    updateScale();
-    const observer = new ResizeObserver(updateScale);
+
+    updateScale(true);
+    const observer = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => updateScale(false));
+    });
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [fitMode, zoom, setComputedScale]);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [fitMode, zoom, setComputedScale, scrollContainerRef, captureAnchor]);
+
+  useLayoutEffect(() => {
+    const pending = pendingAnchorRef.current;
+    const scrollEl = scrollContainerRef?.current;
+    const holderEl = holderRef.current;
+    if (!pending || !scrollEl || !holderEl) return;
+    pendingAnchorRef.current = null;
+
+    if (pending.type === 'top') {
+      scrollEl.scrollTop = 0;
+      return;
+    }
+
+    const scrollRect = scrollEl.getBoundingClientRect();
+    const holderRect = holderEl.getBoundingClientRect();
+    const newHolderLeft = holderRect.left - scrollRect.left + scrollEl.scrollLeft;
+    const newHolderTop = holderRect.top - scrollRect.top + scrollEl.scrollTop;
+
+    scrollEl.scrollLeft = pending.contentX * scale + newHolderLeft - pending.anchorX;
+    scrollEl.scrollTop = pending.contentY * scale + newHolderTop - pending.anchorY;
+  }, [scale, scrollContainerRef]);
+
+  useEffect(() => {
+    const scrollEl = scrollContainerRef?.current;
+    if (!scrollEl) return;
+    let wheelRaf = null;
+    let lastEvent = null;
+
+    const onWheel = (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      lastEvent = e;
+      if (wheelRaf) return;
+      wheelRaf = requestAnimationFrame(() => {
+        wheelRaf = null;
+        const ev = lastEvent;
+        if (!ev) return;
+        const rect = scrollEl.getBoundingClientRect();
+        const anchor = {
+          x: ev.clientX - rect.left,
+          y: ev.clientY - rect.top,
+        };
+        const oldScale = scaleRef.current || 1;
+        const oldPercent = Math.round(oldScale * 100);
+        let newPercent = Math.round(oldScale * Math.exp(-ev.deltaY * 0.002) * 100);
+        if (newPercent === oldPercent && ev.deltaY !== 0) {
+          newPercent = oldPercent + (ev.deltaY < 0 ? 1 : -1);
+        }
+        newPercent = Math.max(25, Math.min(200, newPercent));
+        if (newPercent !== oldPercent) {
+          pointerAnchorRef.current = anchor;
+          setZoom(newPercent);
+        }
+      });
+    };
+
+    scrollEl.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      scrollEl.removeEventListener('wheel', onWheel);
+      if (wheelRaf) cancelAnimationFrame(wheelRaf);
+    };
+  }, [scrollContainerRef, setZoom]);
 
   useEffect(() => {
     const el = pageRef.current;
-    if (!el || !onPageCountChange) return;
+    if (!el) return;
     const updatePages = () => {
       const count = Math.max(1, Math.ceil(el.scrollHeight / A4_HEIGHT_PX));
-      onPageCountChange(count);
+      setLocalPageCount(count);
+      setPageCount(count);
+      onPageCountChange?.(count);
     };
     updatePages();
     const observer = new ResizeObserver(updatePages);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [onPageCountChange, resume]);
+  }, [onPageCountChange, setPageCount, resume]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -143,9 +287,20 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
   const collectionItemMap = new Map(collectionItems.map((i) => [i._id, i]));
 
   const theme = resume.theme || {};
-  const margins = theme.margins || { top: 14, right: 16, bottom: 14, left: 16 };
-  const fonts = theme.fonts || {};
+  const margins = getLayoutMargins(theme);
+  const marginsUniform = areMarginsUniform(margins);
+  const avgMargin = getAverageMargin(margins);
+  const wholeFont = getWholeResumeFont(theme);
   const accent = theme.accentColor || '#1e293b';
+  const rawFonts = theme.fonts || {};
+  const fonts = {
+    name: { ...DEFAULT_TEXT_STYLES.name, ...rawFonts.name, color: rawFonts.name?.color },
+    sectionHeading: { ...DEFAULT_TEXT_STYLES.sectionHeading, ...rawFonts.sectionHeading, color: rawFonts.sectionHeading?.color },
+    subHeading: { ...DEFAULT_TEXT_STYLES.subHeading, ...rawFonts.subHeading, color: rawFonts.subHeading?.color },
+    body: { ...DEFAULT_TEXT_STYLES.body, ...rawFonts.body, color: rawFonts.body?.color },
+    small: { ...DEFAULT_TEXT_STYLES.small, ...rawFonts.small, color: rawFonts.small?.color },
+    link: { ...DEFAULT_TEXT_STYLES.link, ...rawFonts.link, color: rawFonts.link?.color },
+  };
   const isModern = resume.templateId === 'modern';
 
   const visibleSections = [...resume.sections]
@@ -153,8 +308,13 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
     .sort((a, b) => a.order - b.order);
 
   const headingStyle = {
-    ...fontCss(fonts.sectionHeading),
-    color: isModern ? accent : '#0f172a',
+    ...fontCss(
+      fonts.sectionHeading,
+      wholeFont,
+      accent,
+      isModern ? accent : '#0f172a',
+      hoveredTextStyle === 'sectionHeading'
+    ),
     borderBottom: isModern ? `2px solid ${accent}` : '1px solid #cbd5e1',
     paddingBottom: '2px',
     marginBottom: '6px',
@@ -164,33 +324,85 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
   };
 
   return (
-    <div ref={containerRef} className="w-full flex justify-center">
+    <div ref={containerRef} className="w-full">
       <div
+        ref={holderRef}
         style={{
-          transform: `scale(${scale})`,
-          transformOrigin: 'top center',
-          width: '210mm',
+          width: `${A4_WIDTH_PX * scale}px`,
+          height: `${A4_HEIGHT_PX * localPageCount * scale}px`,
+          margin: '0 auto',
+          position: 'relative',
         }}
       >
         <div
+          style={{
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+            width: `${A4_WIDTH_PX}px`,
+          }}
+        >
+        <div
           id="resume-preview-sheet"
-          className="bg-white text-slate-900 shadow-lg"
+          className="relative bg-white text-slate-900 shadow-lg"
           style={{
             width: '210mm',
             minHeight: '297mm',
             padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
-            lineHeight: theme.lineHeight || 1.35,
+            lineHeight: theme.lineHeight || LAYOUT_DEFAULTS.lineHeight,
             ...fontCss(fonts.body),
           }}
         >
-      {visibleSections.length === 0 && (
+      {showMarginGuides && (
+        <div
+          data-export-ignore="true"
+          className="pointer-events-none absolute inset-0 z-20"
+          style={{
+            padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+          }}
+        >
+          <div className="relative h-full w-full border border-dashed border-sky-400/90">
+            <span className="absolute -top-5 left-0 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 border border-sky-200">
+              Margins: {marginsUniform ? `${avgMargin} mm` : 'custom'}
+            </span>
+          </div>
+        </div>
+      )}
+      {resume.sections.length === 0 ? (
+        <div
+          data-export-ignore="true"
+          className="relative h-[240mm] flex items-center justify-center select-none"
+        >
+          <span className="absolute top-0 right-0 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+            Editor only
+          </span>
+          <div className="max-w-xs w-full rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm space-y-3">
+            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+              <FileText className="h-4 w-4" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-slate-900">Your resume is empty</h3>
+              <p className="text-xs text-slate-500">
+                Start with your header. Then add the sections you need.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => addSection('header')}
+              className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer transition-colors"
+            >
+              Add header
+            </button>
+            <p className="text-[11px] text-slate-400">Or pick a section on the left</p>
+          </div>
+        </div>
+      ) : visibleSections.length === 0 ? (
         <div
           data-export-ignore="true"
           className="h-[240mm] flex items-center justify-center text-sm text-slate-400 select-none"
         >
           Add a section to get started
         </div>
-      )}
+      ) : null}
       {visibleSections.map((sec) => {
         const cfg = sec.config || {};
         const effectiveType = resolveSectionType(sec, libraries?.collections || []);
@@ -531,10 +743,21 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
             >
               <h2 style={headingStyle}>{sec.title}</h2>
               <div className="space-y-2.5">
-                {items.map((p) => (
+                {items.map((p) => {
+                  const { githubLink, liveLink } = resolveProjectLinks(p);
+                  const hasLinks = Boolean(githubLink || liveLink);
+                  const hasDates = Boolean(p.startDate || p.endDate);
+                  const linkStyle = fontCss(
+                    fonts.link,
+                    wholeFont,
+                    accent,
+                    '#2563eb',
+                    hoveredTextStyle === 'link'
+                  );
+                  return (
                   <div key={p._id}>
-                    <div className="flex justify-between items-baseline gap-2">
-                      <div style={fontCss(fonts.subHeading)}>
+                    <div className="flex flex-wrap justify-between items-baseline gap-x-3 gap-y-0.5">
+                      <div style={fontCss(fonts.subHeading)} className="min-w-0">
                         {p.title}
                         {p.techStack?.length > 0 && (
                           <span style={{ ...fontCss(fonts.small), color: '#475569', fontWeight: 400 }}>
@@ -543,9 +766,64 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
                           </span>
                         )}
                       </div>
-                      {(p.startDate || p.endDate) && (
-                        <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0">
-                          {[formatResumeDate(p.startDate), formatResumeDate(p.endDate)].filter(Boolean).join(' – ')}
+                      {(hasLinks || hasDates) && (
+                        <div className="ml-auto flex items-center gap-2.5 shrink-0">
+                          {hasLinks && (
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap" style={linkStyle}>
+                              {githubLink && (
+                                <a
+                                  href={githubLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap hover:underline"
+                                  style={{ color: 'inherit' }}
+                                >
+                                  <svg
+                                    aria-hidden="true"
+                                    viewBox="0 0 16 16"
+                                    fill="currentColor"
+                                    className="h-3 w-3 shrink-0"
+                                  >
+                                    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+                                  </svg>
+                                  GitHub
+                                </a>
+                              )}
+                              {githubLink && liveLink && (
+                                <span aria-hidden="true" className="text-slate-300">|</span>
+                              )}
+                              {liveLink && (
+                                <a
+                                  href={liveLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap hover:underline"
+                                  style={{ color: 'inherit' }}
+                                >
+                                  <svg
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="h-3 w-3 shrink-0"
+                                  >
+                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                    <polyline points="15 3 21 3 21 9" />
+                                    <line x1="10" y1="14" x2="21" y2="3" />
+                                  </svg>
+                                  Live
+                                </a>
+                              )}
+                            </span>
+                          )}
+                          {hasDates && (
+                            <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0 whitespace-nowrap">
+                              {[formatResumeDate(p.startDate), formatResumeDate(p.endDate)].filter(Boolean).join(' – ')}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -564,7 +842,8 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
                       </ul>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           );
@@ -647,10 +926,22 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
                 </ul>
               ) : (
                 <div className="space-y-2.5">
-                  {items.map((item) => (
+                  {items.map((item) => {
+                    const colKind = resolveCollectionKind(col);
+                    const itemLink = (item.link || '').trim();
+                    const hasDates = Boolean(item.startDate || item.endDate);
+                    const linkStyle = fontCss(
+                      fonts.link,
+                      wholeFont,
+                      accent,
+                      '#2563eb',
+                      hoveredTextStyle === 'link'
+                    );
+                    const linkLabel = colKind === 'certification' ? 'Credential' : 'Link';
+                    return (
                     <div key={item._id}>
-                      <div className="flex justify-between items-baseline gap-2">
-                        <div style={fontCss(fonts.subHeading)}>
+                      <div className="flex flex-wrap justify-between items-baseline gap-x-3 gap-y-0.5">
+                        <div style={fontCss(fonts.subHeading)} className="min-w-0">
                           {item.title}
                           {item.subtitle && (
                             <span style={{ ...fontCss(fonts.body), fontWeight: 400 }}>
@@ -659,9 +950,38 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
                             </span>
                           )}
                         </div>
-                        {(item.startDate || item.endDate) && (
-                          <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0">
-                            {[formatResumeDate(item.startDate), formatResumeDate(item.endDate)].filter(Boolean).join(' – ')}
+                        {(itemLink || hasDates) && (
+                          <div className="ml-auto flex items-center gap-2.5 shrink-0">
+                            {itemLink && (
+                              <a
+                                href={itemLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 whitespace-nowrap hover:underline"
+                                style={linkStyle}
+                              >
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="h-3 w-3 shrink-0"
+                                >
+                                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                  <polyline points="15 3 21 3 21 9" />
+                                  <line x1="10" y1="14" x2="21" y2="3" />
+                                </svg>
+                                {linkLabel}
+                              </a>
+                            )}
+                            {hasDates && (
+                              <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0 whitespace-nowrap">
+                                {[formatResumeDate(item.startDate), formatResumeDate(item.endDate)].filter(Boolean).join(' – ')}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -675,7 +995,8 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
                         </ul>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -700,6 +1021,7 @@ export default function ResumePreview({ libraries, onPageCountChange }) {
         return null;
       })}
         </div>
+      </div>
       </div>
     </div>
   );

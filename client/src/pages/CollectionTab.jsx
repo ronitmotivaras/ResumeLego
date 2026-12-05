@@ -6,8 +6,11 @@ import toast from 'react-hot-toast';
 import { collectionsApi } from '../api/libraryApi';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import Input from '../components/Input';
 import Modal from '../components/Modal';
+import DateField from '../components/DateField';
 import ConfirmDialog from '../components/ConfirmDialog';
 import SkillGroupsPage from './SkillGroupsPage';
 import ProjectsPage from './ProjectsPage';
@@ -152,26 +155,24 @@ export default function CollectionTab() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <LibraryBreadcrumb current={collection.name} />
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">{collection.name}</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {isSimple ? 'Simple list' : 'Entries'} collection
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add Item
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        backLink={{ to: '/library', label: 'Back to library' }}
+        title={collection.name}
+        subtitle={`${isSimple ? 'Simple list' : 'Entries'} collection`}
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add item
+          </Button>
+        }
+      />
 
       {isLoading ? (
         <div className="mt-6 text-sm text-slate-500">Loading items...</div>
       ) : items.length === 0 ? (
         <div className="mt-6 bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          No items yet. Click &quot;Add Item&quot; to create one.
+          No items yet. Click &quot;Add item&quot; to create one.
         </div>
       ) : (
         <div className="mt-6 space-y-3">
@@ -277,21 +278,19 @@ export default function CollectionTab() {
                 }
                 placeholder="Enter subtitle"
               />
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  label="Start Month"
-                  type="month"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <DateField
+                  label="Start date"
                   value={entriesForm.startDate}
-                  onChange={(e) =>
-                    setEntriesForm((p) => ({ ...p, startDate: e.target.value }))
+                  onChange={(val) =>
+                    setEntriesForm((p) => ({ ...p, startDate: val }))
                   }
                 />
-                <Input
-                  label="End Month"
-                  type="month"
+                <DateField
+                  label="End date"
                   value={entriesForm.endDate}
-                  onChange={(e) =>
-                    setEntriesForm((p) => ({ ...p, endDate: e.target.value }))
+                  onChange={(val) =>
+                    setEntriesForm((p) => ({ ...p, endDate: val }))
                   }
                 />
               </div>
@@ -342,6 +341,6 @@ export default function CollectionTab() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </div>
+    </PageContainer>
   );
 }

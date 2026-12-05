@@ -8,6 +8,13 @@ export function parseDateValue(val = '') {
     const m = MONTHS.find((mo) => mo.toLowerCase() === myMatch[1].toLowerCase());
     if (m) return { month: m, year: myMatch[2], isCustom: false };
   }
+  const ymMatch = trimmed.match(/^(\d{4})-(\d{1,2})$/);
+  if (ymMatch) {
+    const mIdx = parseInt(ymMatch[2], 10) - 1;
+    if (mIdx >= 0 && mIdx < 12) {
+      return { month: MONTHS[mIdx], year: ymMatch[1], isCustom: false };
+    }
+  }
   const yMatch = trimmed.match(/^(\d{4})$/);
   if (yMatch) {
     return { month: '', year: yMatch[1], isCustom: false };
@@ -119,16 +126,6 @@ export default function DateField({
               </option>
             ))}
           </select>
-          {value && !disabled && (
-            <button
-              type="button"
-              onClick={() => onChange?.('')}
-              className="text-[11px] text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
-              title="Clear date"
-            >
-              Clear
-            </button>
-          )}
         </div>
       )}
       {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}

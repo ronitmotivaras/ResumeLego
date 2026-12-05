@@ -6,6 +6,8 @@ import { summariesApi } from '../api/libraryApi';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 
@@ -169,27 +171,24 @@ export default function SummaryPage() {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <LibraryBreadcrumb current="Summary" />
-
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Summary</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Save multiple role-specific summaries and pick one per resume.
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add Summary
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        backLink={{ to: '/library', label: 'Back to library' }}
+        title="Summary"
+        subtitle="Save multiple role-specific summaries and pick one per resume."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add summary
+          </Button>
+        }
+      />
 
       {isLoading ? (
         <div className="mt-6 text-sm text-slate-500">Loading summaries...</div>
       ) : orderedItems.length === 0 ? (
         <div className="mt-6 bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          No summaries yet. Click &quot;Add Summary&quot; to create one.
+          No summaries yet. Click &quot;Add summary&quot; to create one.
         </div>
       ) : (
         <div className="mt-6 space-y-4">
@@ -250,7 +249,7 @@ export default function SummaryPage() {
       <Modal
         isOpen={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit Summary' : 'Add Summary'}
+        title={editing ? 'Edit summary' : 'Add summary'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
@@ -286,7 +285,7 @@ export default function SummaryPage() {
               type="submit"
               disabled={createMutation.isPending || updateMutation.isPending}
             >
-              {editing ? 'Save Changes' : 'Add Summary'}
+              {editing ? 'Save changes' : 'Add summary'}
             </Button>
           </div>
         </form>
@@ -302,6 +301,6 @@ export default function SummaryPage() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </div>
+    </PageContainer>
   );
 }

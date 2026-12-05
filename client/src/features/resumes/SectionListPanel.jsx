@@ -19,6 +19,7 @@ import SortableList from '../../components/SortableList';
 import DragHandle from '../../components/DragHandle';
 import ContextMenu from '../../components/ContextMenu';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { formatLayoutSummary } from './layoutDefaults';
 import {
   resolveSectionType,
   resolveSectionTitle,
@@ -375,7 +376,11 @@ export default function SectionListPanel({
             </button>
             {openGroup === 'inResume' && (
               <div className="mt-1">
-                <SortableList
+                {sections.length === 0 ? (
+                  <p className="px-2 py-1.5 text-xs text-slate-400">No sections yet</p>
+                ) : (
+                  <>
+                  <SortableList
                   items={sections}
                   getId={(sec) => sec.id}
                   onReorder={reorderSections}
@@ -484,6 +489,8 @@ export default function SectionListPanel({
                     Right-click a section to remove it.
                   </p>
                 )}
+                </>
+                )}
               </div>
             )}
           </div>
@@ -581,14 +588,6 @@ export default function SectionListPanel({
             <div className="mt-1 space-y-1">
               {[
                 {
-                  key: 'template',
-                  label: 'Template and color',
-                  icon: Palette,
-                  bg: 'bg-violet-50',
-                  text: 'text-violet-600',
-                  summary: resume.templateId === 'modern' ? 'Modern' : 'Classic',
-                },
-                {
                   key: 'typography',
                   label: 'Typography',
                   icon: Type,
@@ -602,8 +601,7 @@ export default function SectionListPanel({
                   icon: Ruler,
                   bg: 'bg-emerald-50',
                   text: 'text-emerald-600',
-                  summary: `${resume.theme?.pageSize === 'letter' ? 'US Letter' : 'A4'}, ${resume.theme?.margins?.top ?? 14
-                    } mm`,
+                  summary: formatLayoutSummary(resume.theme),
                 },
                 {
                   key: 'headerStyle',

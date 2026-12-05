@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { projectsApi } from '../api/libraryApi';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
@@ -190,26 +192,24 @@ export default function ProjectsPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <LibraryBreadcrumb current="Projects" />
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Projects</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Store your projects once and pick which ones to include per resume.
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add Project
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        backLink={{ to: '/library', label: 'Back to library' }}
+        title="Projects"
+        subtitle="Store your projects once and pick which ones to include per resume."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add project
+          </Button>
+        }
+      />
 
       {isLoading ? (
         <div className="mt-6 text-sm text-slate-500">Loading projects...</div>
       ) : projects.length === 0 ? (
         <div className="mt-6 bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          No projects yet. Click &quot;Add Project&quot; to create one.
+          No projects yet. Click &quot;Add project&quot; to create one.
         </div>
       ) : (
         <div className="mt-6 space-y-4">
@@ -284,7 +284,7 @@ export default function ProjectsPage() {
       <Modal
         isOpen={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit Project' : 'Add Project'}
+        title={editing ? 'Edit project' : 'Add project'}
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -374,7 +374,7 @@ export default function ProjectsPage() {
               type="submit"
               disabled={createMutation.isPending || updateMutation.isPending}
             >
-              {editing ? 'Save Changes' : 'Add Project'}
+              {editing ? 'Save changes' : 'Add project'}
             </Button>
           </div>
         </form>
@@ -390,6 +390,6 @@ export default function ProjectsPage() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </div>
+    </PageContainer>
   );
 }

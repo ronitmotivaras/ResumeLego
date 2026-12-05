@@ -39,12 +39,38 @@ const renameSchema = z.object({
     .max(40, 'Name must be at most 40 characters'),
 });
 
+const optionalWebLink = z
+  .string()
+  .trim()
+  .max(300, 'Enter a valid link')
+  .transform((val) => {
+    if (!val) return '';
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(val)) return val;
+    return `https://${val}`;
+  })
+  .refine(
+    (val) => {
+      if (!val) return true;
+      if (/\s/.test(val)) return false;
+      if (!/^https?:\/\//i.test(val)) return false;
+      const withoutProto = val.replace(/^https?:\/\//i, '');
+      return (
+        withoutProto.includes('.') &&
+        !withoutProto.startsWith('.') &&
+        !withoutProto.endsWith('.')
+      );
+    },
+    { message: 'Enter a valid link' }
+  )
+  .optional()
+  .default('');
+
 const itemSchema = z.object({
   title: z.string().trim().optional().default(''),
   subtitle: z.string().trim().optional().default(''),
   startDate: z.string().trim().optional().default(''),
   endDate: z.string().trim().optional().default(''),
-  link: z.string().trim().optional().default(''),
+  link: optionalWebLink,
   bullets: z.array(z.string().trim()).optional().default([]),
   text: z.string().trim().optional().default(''),
   date: z.string().trim().optional().default(''),

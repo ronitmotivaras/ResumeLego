@@ -1,46 +1,32 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useEditorStore } from '../../store/useEditorStore';
+import { useEditorUIStore } from '../../store/useEditorUIStore';
+import {
+  LAYOUT_DEFAULTS,
+  LAYOUT_PRESETS,
+  normalizePageSize,
+  getLayoutMargins,
+  areMarginsUniform,
+  getAverageMargin,
+} from './layoutDefaults';
+import {
+  FONT_OPTIONS,
+  DEFAULT_FONT_FAMILY,
+  DEFAULT_TEXT_STYLES,
+  TEXT_STYLE_ROWS,
+  resolveTextColor,
+  getWholeResumeFont,
+  getContrastRatioAgainstWhite,
+} from './typographyDefaults';
 import Select from '../../components/Select';
 import Switch from '../../components/Switch';
 import Slider from '../../components/Slider';
 import Stepper from '../../components/Stepper';
 import ColorSwatches from '../../components/ColorSwatches';
-import ConfirmDialog from '../../components/ConfirmDialog';
-
-const FONT_OPTIONS = [
-  { value: 'Inter', label: 'Inter', style: { fontFamily: 'Inter, sans-serif' } },
-  { value: 'Roboto', label: 'Roboto', style: { fontFamily: 'Roboto, sans-serif' } },
-  { value: 'Lato', label: 'Lato', style: { fontFamily: 'Lato, sans-serif' } },
-  { value: 'Open Sans', label: 'Open Sans', style: { fontFamily: '"Open Sans", sans-serif' } },
-  { value: 'Source Sans 3', label: 'Source Sans 3', style: { fontFamily: '"Source Sans 3", sans-serif' } },
-  { value: 'Merriweather', label: 'Merriweather', style: { fontFamily: 'Merriweather, serif' } },
-  { value: 'Playfair Display', label: 'Playfair Display', style: { fontFamily: '"Playfair Display", serif' } },
-  { value: 'Georgia, serif', label: 'Times-like serif', style: { fontFamily: 'Georgia, "Times New Roman", serif' } },
-];
-
-const WEIGHT_OPTIONS = [
-  { value: 400, label: 'Regular' },
-  { value: 500, label: 'Medium' },
-  { value: 600, label: 'Semibold' },
-  { value: 700, label: 'Bold' },
-];
-
-const DEFAULT_FONTS = {
-  name: { family: 'Inter', size: 22, weight: 700 },
-  sectionHeading: { family: 'Inter', size: 12, weight: 700 },
-  subHeading: { family: 'Inter', size: 10.5, weight: 600 },
-  body: { family: 'Inter', size: 10, weight: 400 },
-  small: { family: 'Inter', size: 9, weight: 400 },
-};
-
-const FONT_ROWS = [
-  { key: 'name', label: 'Name', min: 8, max: 36 },
-  { key: 'sectionHeading', label: 'Section headings', min: 8, max: 18 },
-  { key: 'subHeading', label: 'Sub headings', hint: 'project, company', min: 8, max: 18 },
-  { key: 'body', label: 'Body text', min: 8, max: 18 },
-  { key: 'small', label: 'Small text', hint: 'dates, links', min: 8, max: 18 },
-];
+import SegmentedControl from '../../components/SegmentedControl';
+import TextColorPopover from './TextColorPopover';
 
 const TOPIC_TITLES = {
   template: 'Template and color',
@@ -49,30 +35,209 @@ const TOPIC_TITLES = {
   headerStyle: 'Header style',
 };
 
+function SliderWithNumberInput({
+  value,
+  min,
+  max,
+  step = 1,
+  decimals = 0,
+  unit,
+  ariaLabel,
+  sliderAriaLabel,
+  customLabel,
+  onChange,
+  onFocusInput,
+  onBlurInput,
+  onSliderInput,
+}) {
+  const formatVal = (v) => (decimals > 0 ? Number(v).toFixed(decimals) : String(Math.round(v)));
+  const [draft, setDraft] = useState(formatVal(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(formatVal(value));
+    }
+  }, [value, focused, decimals]);
+
+  const commitDraft = () => {
+    const parsed = Number(draft);
+    if (draft.trim() === '' || Number.isNaN(parsed)) {
+      setDraft(formatVal(value));
+      return;
+    }
+    const clamped = Math.min(max, Math.max(min, parsed));
+    const rounded = Math.round(clamped / step) * step;
+    const finalVal = decimals > 0 ? Number(rounded.toFixed(decimals)) : Math.round(rounded);
+    setDraft(formatVal(finalVal));
+    onChange(finalVal);
+  };
+
+  return (
+    <div className="flex items-center gap-2.5">
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={sliderAriaLabel || ariaLabel}
+        onChange={(e) => {
+          const val = Number(e.target.value);
+          onChange(val);
+          onSliderInput?.();
+        }}
+        className="flex-1 h-1.5 rounded-full bg-slate-200 accent-slate-900 cursor-pointer"
+      />
+      {customLabel ? (
+        <span className="w-16 text-right text-xs text-slate-400">{customLabel}</span>
+      ) : (
+        <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1">
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label={ariaLabel}
+            value={draft}
+            onFocus={() => {
+              setFocused(true);
+              onFocusInput?.();
+            }}
+            onChange={(e) => {
+              const next = e.target.value;
+              setDraft(next);
+              const parsed = Number(next);
+              if (next.trim() !== '' && !Number.isNaN(parsed) && parsed >= min && parsed <= max) {
+                onChange(decimals > 0 ? Number(parsed.toFixed(decimals)) : Math.round(parsed));
+              }
+            }}
+            onBlur={() => {
+              setFocused(false);
+              commitDraft();
+              onBlurInput?.();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                commitDraft();
+                e.currentTarget.blur();
+              } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const delta = e.key === 'ArrowUp' ? step : -step;
+                const next = Math.min(max, Math.max(min, value + delta));
+                const rounded = Math.round(next / step) * step;
+                const finalVal = decimals > 0 ? Number(rounded.toFixed(decimals)) : Math.round(rounded);
+                setDraft(formatVal(finalVal));
+                onChange(finalVal);
+              }
+            }}
+            className="w-10 text-right text-xs font-medium text-slate-800 focus:outline-none tabular-nums"
+          />
+          {unit && <span className="text-[11px] text-slate-400">{unit}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MarginBox({ label, ariaLabel, value, disabled, onChange, onFocus, onBlur }) {
+  const [draft, setDraft] = useState(String(Math.round(value)));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(String(Math.round(value)));
+  }, [value, focused]);
+
+  const commit = () => {
+    const parsed = parseInt(draft, 10);
+    if (draft.trim() === '' || Number.isNaN(parsed)) {
+      setDraft(String(Math.round(value)));
+      return;
+    }
+    const clamped = Math.min(40, Math.max(5, parsed));
+    onChange?.(clamped);
+    setDraft(String(clamped));
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <span className="text-[10px] text-slate-500">{label}</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={ariaLabel}
+        disabled={disabled}
+        value={focused ? draft : String(Math.round(value))}
+        onFocus={() => {
+          setFocused(true);
+          setDraft(String(Math.round(value)));
+          onFocus?.();
+        }}
+        onBlur={() => {
+          setFocused(false);
+          commit();
+          onBlur?.();
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+            e.currentTarget.blur();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            onChange?.(Math.min(40, Math.round(value) + 1));
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            onChange?.(Math.max(5, Math.round(value) - 1));
+          }
+        }}
+        className="w-14 rounded-lg border border-slate-200 bg-white px-2 py-1 text-center text-xs font-medium tabular-nums text-slate-800 focus:border-slate-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50"
+      />
+    </div>
+  );
+}
+
 export default function DesignPanel({ topic, onClose }) {
   const { resume, setTemplateId, updateTheme } = useEditorStore();
-  const [perElementFont, setPerElementFont] = useState(false);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [separateMargins, setSeparateMargins] = useState(false);
+  const initialMargins = getLayoutMargins(resume?.theme);
+  const [sameOnAllSides, setSameOnAllSides] = useState(() => areMarginsUniform(initialMargins));
 
   if (!resume) return null;
 
   const theme = resume.theme || {};
+  const wholeFont = getWholeResumeFont(theme);
+  const accentColor = theme.accentColor || '#1e293b';
   const fonts = {
-    name: { ...DEFAULT_FONTS.name, ...theme.fonts?.name },
-    sectionHeading: { ...DEFAULT_FONTS.sectionHeading, ...theme.fonts?.sectionHeading },
-    subHeading: { ...DEFAULT_FONTS.subHeading, ...theme.fonts?.subHeading },
-    body: { ...DEFAULT_FONTS.body, ...theme.fonts?.body },
-    small: { ...DEFAULT_FONTS.small, ...theme.fonts?.small },
+    name: { ...DEFAULT_TEXT_STYLES.name, ...theme.fonts?.name },
+    sectionHeading: { ...DEFAULT_TEXT_STYLES.sectionHeading, ...theme.fonts?.sectionHeading },
+    subHeading: { ...DEFAULT_TEXT_STYLES.subHeading, ...theme.fonts?.subHeading },
+    body: { ...DEFAULT_TEXT_STYLES.body, ...theme.fonts?.body },
+    small: { ...DEFAULT_TEXT_STYLES.small, ...theme.fonts?.small },
+    link: { ...DEFAULT_TEXT_STYLES.link, ...theme.fonts?.link },
   };
 
-  const margins = {
-    top: theme.margins?.top ?? 14,
-    right: theme.margins?.right ?? 14,
-    bottom: theme.margins?.bottom ?? 14,
-    left: theme.margins?.left ?? 14,
+  const margins = getLayoutMargins(theme);
+  const avgMargin = getAverageMargin(margins);
+  const marginsUniform = areMarginsUniform(margins);
+  const pageCount = useEditorUIStore((s) => s.pageCount);
+  const setShowMarginGuides = useEditorUIStore((s) => s.setShowMarginGuides);
+  const setHoveredTextStyle = useEditorUIStore((s) => s.setHoveredTextStyle);
+  const guideTimerRef = useRef(null);
+
+  const triggerMarginGuides = (autoHide = true) => {
+    setShowMarginGuides(true);
+    if (guideTimerRef.current) clearTimeout(guideTimerRef.current);
+    if (autoHide) {
+      guideTimerRef.current = setTimeout(() => {
+        setShowMarginGuides(false);
+      }, 1000);
+    }
   };
-  const avgMargin = Math.round((margins.top + margins.right + margins.bottom + margins.left) / 4);
+
+  useEffect(() => {
+    return () => {
+      if (guideTimerRef.current) clearTimeout(guideTimerRef.current);
+    };
+  }, []);
 
   const headerTheme = {
     layout: theme.header?.layout || 'centered',
@@ -83,10 +248,10 @@ export default function DesignPanel({ topic, onClose }) {
 
   const updateWholeFont = (family) => {
     const nextFonts = {};
-    for (const row of FONT_ROWS) {
+    for (const row of TEXT_STYLE_ROWS) {
       nextFonts[row.key] = { ...fonts[row.key], family };
     }
-    updateTheme({ fonts: nextFonts });
+    updateTheme({ fontFamily: family, fonts: nextFonts });
   };
 
   const updateFontRow = (key, patch) => {
@@ -96,6 +261,34 @@ export default function DesignPanel({ topic, onClose }) {
         [key]: { ...fonts[key], ...patch },
       },
     });
+  };
+
+  const resetTypography = () => {
+    const prevFontFamily = theme.fontFamily;
+    const prevFonts = theme.fonts ? structuredClone(theme.fonts) : undefined;
+    const nextFonts = {};
+    for (const row of TEXT_STYLE_ROWS) {
+      nextFonts[row.key] = { ...DEFAULT_TEXT_STYLES[row.key], family: DEFAULT_FONT_FAMILY };
+    }
+    updateTheme({ fontFamily: DEFAULT_FONT_FAMILY, fonts: nextFonts });
+    toast(
+      (t) => (
+        <span className="flex items-center gap-3 text-xs">
+          <span>Typography reset</span>
+          <button
+            type="button"
+            onClick={() => {
+              updateTheme({ fontFamily: prevFontFamily, fonts: prevFonts });
+              toast.dismiss(t.id);
+            }}
+            className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+          >
+            Undo
+          </button>
+        </span>
+      ),
+      { duration: 4000 }
+    );
   };
 
   return (
@@ -185,213 +378,381 @@ export default function DesignPanel({ topic, onClose }) {
               Font for the whole resume
             </label>
             <Select
-              value={fonts.body.family}
+              value={wholeFont}
               onChange={updateWholeFont}
               options={FONT_OPTIONS}
               ariaLabel="Font for the whole resume"
             />
+            <p className="mt-1 text-[11px] text-slate-400">
+              This font is used everywhere in the resume.
+            </p>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-700">
-              Use a different font for each element
-            </span>
-            <Switch
-              size="sm"
-              checked={perElementFont}
-              onChange={setPerElementFont}
-              ariaLabel="Use a different font for each element"
-            />
-          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1.5">
+              Text styles
+            </label>
+            <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+              {TEXT_STYLE_ROWS.map((row) => {
+                const cfg = fonts[row.key];
+                const isBold = Number(cfg.weight) >= 700;
+                const isItalic = Boolean(cfg.italic);
+                const resolvedColor = resolveTextColor(cfg.color, accentColor);
+                const contrast = getContrastRatioAgainstWhite(resolvedColor);
+                const lowContrast = contrast < row.minContrast;
 
-          <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
-            {FONT_ROWS.map((row) => {
-              const cfg = fonts[row.key];
-              return (
-                <div key={row.key} className="p-2.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-slate-800 leading-tight">
-                        {row.label}
-                      </div>
-                      {row.hint && (
-                        <div className="text-[11px] text-slate-400 leading-tight">
-                          {row.hint}
+                return (
+                  <div
+                    key={row.key}
+                    onMouseEnter={() => setHoveredTextStyle(row.key)}
+                    onMouseLeave={() => setHoveredTextStyle(null)}
+                    className="p-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-slate-800 leading-tight">
+                          {row.label}
                         </div>
-                      )}
+                        {row.hint && (
+                          <div className="text-[11px] text-slate-400 leading-tight">
+                            {row.hint}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Stepper
+                          value={cfg.size}
+                          min={row.min}
+                          max={row.max}
+                          step={0.5}
+                          onChange={(size) => updateFontRow(row.key, { size })}
+                          onFocusInput={() => setHoveredTextStyle(row.key)}
+                          onBlurInput={() => setHoveredTextStyle(null)}
+                          ariaLabel={`${row.label} size`}
+                        />
+                        <button
+                          type="button"
+                          aria-pressed={isBold}
+                          aria-label={`${row.label} bold`}
+                          onClick={() =>
+                            updateFontRow(row.key, { weight: isBold ? 400 : 700 })
+                          }
+                          onFocus={() => setHoveredTextStyle(row.key)}
+                          onBlur={() => setHoveredTextStyle(null)}
+                          className={`h-6 w-6 rounded-md border text-xs font-bold transition-colors cursor-pointer ${
+                            isBold
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          B
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={isItalic}
+                          aria-label={`${row.label} italic`}
+                          onClick={() =>
+                            updateFontRow(row.key, { italic: !isItalic })
+                          }
+                          onFocus={() => setHoveredTextStyle(row.key)}
+                          onBlur={() => setHoveredTextStyle(null)}
+                          className={`h-6 w-6 rounded-md border text-xs italic font-serif transition-colors cursor-pointer ${
+                            isItalic
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          I
+                        </button>
+                        <TextColorPopover
+                          value={cfg.color}
+                          accentColor={accentColor}
+                          label={row.label}
+                          onChange={(color) => updateFontRow(row.key, { color })}
+                          onFocusRow={() => setHoveredTextStyle(row.key)}
+                          onBlurRow={() => setHoveredTextStyle(null)}
+                        />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Stepper
-                        value={cfg.size}
-                        min={row.min}
-                        max={row.max}
-                        step={0.5}
-                        onChange={(size) => updateFontRow(row.key, { size })}
-                        ariaLabel={`${row.label} size`}
-                      />
-                      <Select
-                        size="sm"
-                        value={cfg.weight}
-                        onChange={(weight) => updateFontRow(row.key, { weight })}
-                        options={WEIGHT_OPTIONS}
-                        className="w-[86px]"
-                        ariaLabel={`${row.label} weight`}
-                      />
-                    </div>
-                  </div>
 
-                  {perElementFont && (
-                    <Select
-                      size="sm"
-                      value={cfg.family}
-                      onChange={(family) => updateFontRow(row.key, { family })}
-                      options={FONT_OPTIONS}
-                      ariaLabel={`${row.label} font`}
-                    />
-                  )}
-                </div>
-              );
-            })}
+                    {lowContrast && (
+                      <p className="text-[11px] text-amber-600">
+                        Low contrast. This may be hard to read on paper.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex items-center justify-between text-[11px] text-slate-400">
             <span>Sizes are in pt</span>
             <button
               type="button"
-              onClick={() => setResetConfirmOpen(true)}
+              onClick={resetTypography}
               className="text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
             >
               Reset to defaults
             </button>
           </div>
-
-          <ConfirmDialog
-            isOpen={resetConfirmOpen}
-            onClose={() => setResetConfirmOpen(false)}
-            onConfirm={() => {
-              updateTheme({ fonts: structuredClone(DEFAULT_FONTS) });
-              setResetConfirmOpen(false);
-            }}
-            title="Reset typography?"
-            message="All font families, sizes, and weights will be restored to their default values."
-            confirmLabel="Reset"
-            variant="danger"
-          />
         </div>
       )}
 
       {/* 2.3 Page layout */}
-      {topic === 'layout' && (
-        <div className="space-y-5">
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1.5">
-              Page size
-            </label>
-            <Select
-              value={theme.pageSize || 'a4'}
-              onChange={(pageSize) => updateTheme({ pageSize })}
-              options={[
-                { value: 'a4', label: 'A4 (210 x 297 mm)' },
-                { value: 'letter', label: 'US Letter (8.5 x 11 in)' },
-              ]}
-              ariaLabel="Page size"
-            />
-          </div>
+      {topic === 'layout' && (() => {
+        const currentLineHeight = theme.lineHeight ?? LAYOUT_DEFAULTS.lineHeight;
+        const currentSectionGap = theme.sectionGap ?? LAYOUT_DEFAULTS.sectionGap;
+        const activePreset = LAYOUT_PRESETS.find(
+          (p) =>
+            marginsUniform &&
+            margins.top === p.margins &&
+            Math.abs(currentLineHeight - p.lineHeight) < 0.001 &&
+            currentSectionGap === p.sectionGap
+        );
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-medium text-slate-500">Margins</label>
+        const handlePresetKeyDown = (e, idx) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const next = LAYOUT_PRESETS[(idx + 1) % LAYOUT_PRESETS.length];
+            updateTheme({
+              margins: { top: next.margins, right: next.margins, bottom: next.margins, left: next.margins },
+              lineHeight: next.lineHeight,
+              sectionGap: next.sectionGap,
+            });
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prev = LAYOUT_PRESETS[(idx - 1 + LAYOUT_PRESETS.length) % LAYOUT_PRESETS.length];
+            updateTheme({
+              margins: { top: prev.margins, right: prev.margins, bottom: prev.margins, left: prev.margins },
+              lineHeight: prev.lineHeight,
+              sectionGap: prev.sectionGap,
+            });
+          }
+        };
+
+        const handleResetLayout = () => {
+          const prevTheme = {
+            pageSize: theme.pageSize,
+            margins: theme.margins,
+            lineHeight: theme.lineHeight,
+            sectionGap: theme.sectionGap,
+          };
+          updateTheme({
+            pageSize: LAYOUT_DEFAULTS.pageSize,
+            margins: { ...LAYOUT_DEFAULTS.margins },
+            lineHeight: LAYOUT_DEFAULTS.lineHeight,
+            sectionGap: LAYOUT_DEFAULTS.sectionGap,
+          });
+          setSeparateMargins(false);
+          toast((t) => (
+            <div className="flex items-center gap-3 text-sm">
+              <span>Layout reset</span>
               <button
                 type="button"
                 onClick={() => {
-                  if (separateMargins) {
-                    updateTheme({
-                      margins: { top: avgMargin, right: avgMargin, bottom: avgMargin, left: avgMargin },
-                    });
-                  }
-                  setSeparateMargins((p) => !p);
+                  updateTheme(prevTheme);
+                  toast.dismiss(t.id);
                 }}
-                className="text-[11px] text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
+                className="font-semibold text-blue-600 hover:underline cursor-pointer"
               >
-                {separateMargins ? 'Use single slider' : 'Set each side separately'}
+                Undo
               </button>
             </div>
+          ), { position: 'bottom-center' });
+        };
 
-            {!separateMargins ? (
-              <Slider
-                value={avgMargin}
-                min={8}
+        return (
+          <div className="space-y-5">
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1.5">
+                Page size
+              </label>
+              <Select
+                value={normalizePageSize(theme.pageSize)}
+                onChange={(pageSize) => updateTheme({ pageSize })}
+                options={[
+                  { value: 'A4', label: 'A4 · 210 × 297 mm' },
+                ]}
+                ariaLabel="Page size"
+              />
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-medium text-slate-500">Margins</label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-slate-600">Same on all sides</span>
+                  <Switch
+                    size="sm"
+                    checked={sameOnAllSides}
+                    ariaLabel="Same on all sides"
+                    onChange={(next) => {
+                      if (next && !marginsUniform) {
+                        const prevMargins = { ...margins };
+                        const topVal = margins.top;
+                        updateTheme({
+                          margins: { top: topVal, right: topVal, bottom: topVal, left: topVal },
+                        });
+                        toast(
+                          (t) => (
+                            <span className="flex items-center gap-3 text-xs">
+                              <span>Margins set to {topVal} mm on all sides</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateTheme({ margins: prevMargins });
+                                  setSameOnAllSides(false);
+                                  toast.dismiss(t.id);
+                                }}
+                                className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                              >
+                                Undo
+                              </button>
+                            </span>
+                          ),
+                          { duration: 4000 }
+                        );
+                      }
+                      setSameOnAllSides(next);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {sameOnAllSides && (
+                <SliderWithNumberInput
+                  value={avgMargin}
+                  min={5}
+                  max={40}
+                  step={1}
+                  unit="mm"
+                  ariaLabel="Margins in millimeters"
+                  sliderAriaLabel="Margins"
+                  onChange={(val) =>
+                    updateTheme({
+                      margins: { top: val, right: val, bottom: val, left: val },
+                    })
+                  }
+                  onSliderInput={() => triggerMarginGuides(true)}
+                  onFocusInput={() => triggerMarginGuides(false)}
+                  onBlurInput={() => setShowMarginGuides(false)}
+                />
+              )}
+
+              <div className={`grid grid-cols-3 items-center gap-2 pt-1 ${sameOnAllSides ? 'opacity-55' : ''}`}>
+                <div />
+                <MarginBox
+                  label="Top (mm)"
+                  ariaLabel="Top margin in millimeters"
+                  value={margins.top}
+                  disabled={sameOnAllSides}
+                  onFocus={() => triggerMarginGuides(false)}
+                  onBlur={() => setShowMarginGuides(false)}
+                  onChange={(v) => updateTheme({ margins: { ...margins, top: v } })}
+                />
+                <div />
+
+                <MarginBox
+                  label="Left (mm)"
+                  ariaLabel="Left margin in millimeters"
+                  value={margins.left}
+                  disabled={sameOnAllSides}
+                  onFocus={() => triggerMarginGuides(false)}
+                  onBlur={() => setShowMarginGuides(false)}
+                  onChange={(v) => updateTheme({ margins: { ...margins, left: v } })}
+                />
+
+                <div className="flex justify-center">
+                  <div
+                    className="relative h-[128px] w-[96px] rounded border border-slate-300 bg-white shadow-2xs"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="absolute border border-dashed border-blue-500/80"
+                      style={{
+                        top: `${Math.round(margins.top * 0.457 * 10) / 10}px`,
+                        right: `${Math.round(margins.right * 0.457 * 10) / 10}px`,
+                        bottom: `${Math.round(margins.bottom * 0.457 * 10) / 10}px`,
+                        left: `${Math.round(margins.left * 0.457 * 10) / 10}px`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <MarginBox
+                  label="Right (mm)"
+                  ariaLabel="Right margin in millimeters"
+                  value={margins.right}
+                  disabled={sameOnAllSides}
+                  onFocus={() => triggerMarginGuides(false)}
+                  onBlur={() => setShowMarginGuides(false)}
+                  onChange={(v) => updateTheme({ margins: { ...margins, right: v } })}
+                />
+
+                <div />
+                <MarginBox
+                  label="Bottom (mm)"
+                  ariaLabel="Bottom margin in millimeters"
+                  value={margins.bottom}
+                  disabled={sameOnAllSides}
+                  onFocus={() => triggerMarginGuides(false)}
+                  onBlur={() => setShowMarginGuides(false)}
+                  onChange={(v) => updateTheme({ margins: { ...margins, bottom: v } })}
+                />
+                <div />
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                Printers may cut text that is closer than 5 mm to the page edge.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium text-slate-500">
+                Line spacing
+              </label>
+              <SliderWithNumberInput
+                value={currentLineHeight}
+                min={1.0}
+                max={2.0}
+                step={0.05}
+                decimals={2}
+                unit="×"
+                ariaLabel="Line spacing multiplier"
+                sliderAriaLabel="Line spacing"
+                onChange={(lineHeight) => updateTheme({ lineHeight })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium text-slate-500">
+                Section gap
+              </label>
+              <SliderWithNumberInput
+                value={currentSectionGap}
+                min={0}
                 max={30}
                 step={1}
-                unit="mm"
-                ariaLabel="Margins"
-                onChange={(val) =>
-                  updateTheme({
-                    margins: { top: val, right: val, bottom: val, left: val },
-                  })
-                }
+                unit="pt"
+                ariaLabel="Section gap in points"
+                sliderAriaLabel="Section gap"
+                onChange={(sectionGap) => updateTheme({ sectionGap })}
               />
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { key: 'top', label: 'Top' },
-                  { key: 'right', label: 'Right' },
-                  { key: 'bottom', label: 'Bottom' },
-                  { key: 'left', label: 'Left' },
-                ].map((side) => (
-                  <div key={side.key} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-                    <span className="text-xs text-slate-600">{side.label}</span>
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        min={8}
-                        max={30}
-                        value={margins[side.key]}
-                        onChange={(e) => {
-                          const v = Math.min(30, Math.max(8, Number(e.target.value) || 8));
-                          updateTheme({ margins: { ...margins, [side.key]: v } });
-                        }}
-                        className="w-10 text-right text-xs font-medium text-slate-800 focus:outline-none"
-                      />
-                      <span className="text-[11px] text-slate-400">mm</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+            </div>
 
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1.5">
-              Line spacing
-            </label>
-            <Slider
-              value={theme.lineHeight ?? 1.35}
-              min={1.0}
-              max={1.8}
-              step={0.05}
-              formatValue={(v) => Number(v).toFixed(2)}
-              ariaLabel="Line spacing"
-              onChange={(lineHeight) => updateTheme({ lineHeight })}
-            />
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={handleResetLayout}
+                className="text-[11px] text-slate-500 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
+              >
+                Reset to defaults
+              </button>
+            </div>
           </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1.5">
-              Section gap
-            </label>
-            <Slider
-              value={theme.sectionGap ?? 12}
-              min={4}
-              max={24}
-              step={1}
-              unit="pt"
-              ariaLabel="Section gap"
-              onChange={(sectionGap) => updateTheme({ sectionGap })}
-            />
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 2.4 Header style */}
       {topic === 'headerStyle' && (
@@ -400,28 +761,17 @@ export default function DesignPanel({ topic, onClose }) {
             <label className="block text-[11px] font-medium text-slate-500 mb-1.5">
               Layout
             </label>
-            <div className="grid grid-cols-2 rounded-lg border border-slate-200 bg-white p-0.5">
-              {[
+            <SegmentedControl
+              ariaLabel="Header layout"
+              value={headerTheme.layout}
+              options={[
                 { value: 'centered', label: 'Centered' },
                 { value: 'left', label: 'Left' },
-              ].map((opt) => {
-                const active = headerTheme.layout === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() =>
-                      updateTheme({ header: { ...headerTheme, layout: opt.value } })
-                    }
-                    className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                      active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+              ]}
+              onChange={(layout) =>
+                updateTheme({ header: { ...headerTheme, layout } })
+              }
+            />
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -439,28 +789,17 @@ export default function DesignPanel({ topic, onClose }) {
             <label className="block text-[11px] font-medium text-slate-500 mb-1.5">
               Link text
             </label>
-            <div className="grid grid-cols-2 rounded-lg border border-slate-200 bg-white p-0.5">
-              {[
+            <SegmentedControl
+              ariaLabel="Link text"
+              value={headerTheme.linkText}
+              options={[
                 { value: 'short', label: 'Short label' },
                 { value: 'full', label: 'Full address' },
-              ].map((opt) => {
-                const active = headerTheme.linkText === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() =>
-                      updateTheme({ header: { ...headerTheme, linkText: opt.value } })
-                    }
-                    className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                      active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+              ]}
+              onChange={(linkText) =>
+                updateTheme({ header: { ...headerTheme, linkText } })
+              }
+            />
           </div>
 
           {!headerTheme.showIcons && (

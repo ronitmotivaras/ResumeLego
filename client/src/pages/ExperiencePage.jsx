@@ -6,7 +6,10 @@ import { experienceApi } from '../api/libraryApi';
 import { formatMonth } from '../utils/formatMonth';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import PageContainer from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
+import DateField from '../components/DateField';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
@@ -158,20 +161,18 @@ export default function ExperiencePage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <LibraryBreadcrumb current="Experience" />
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Experience</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Your work history, internships, and roles.
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add Experience
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        backLink={{ to: '/library', label: 'Back to library' }}
+        title="Experience"
+        subtitle="Your work history, internships, and roles."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add experience
+          </Button>
+        }
+      />
 
       {isLoading ? (
         <div className="mt-6 text-sm text-slate-500">Loading experience...</div>
@@ -229,7 +230,7 @@ export default function ExperiencePage() {
       <Modal
         isOpen={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit Experience' : 'Add Experience'}
+        title={editing ? 'Edit experience' : 'Add experience'}
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -280,18 +281,16 @@ export default function ExperiencePage() {
                 Currently working here
               </label>
             </div>
-            <Input
-              label="Start Month"
-              type="month"
+            <DateField
+              label="Start date"
               value={form.startDate}
-              onChange={handleChange('startDate')}
+              onChange={(val) => setForm((prev) => ({ ...prev, startDate: val }))}
             />
             {!form.current && (
-              <Input
-                label="End Month"
-                type="month"
+              <DateField
+                label="End date"
                 value={form.endDate}
-                onChange={handleChange('endDate')}
+                onChange={(val) => setForm((prev) => ({ ...prev, endDate: val }))}
               />
             )}
           </div>
@@ -338,7 +337,7 @@ export default function ExperiencePage() {
               type="submit"
               disabled={createMutation.isPending || updateMutation.isPending}
             >
-              {editing ? 'Save Changes' : 'Add Experience'}
+              {editing ? 'Save changes' : 'Add experience'}
             </Button>
           </div>
         </form>
@@ -354,6 +353,6 @@ export default function ExperiencePage() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </div>
+    </PageContainer>
   );
 }

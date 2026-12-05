@@ -367,7 +367,7 @@ export default function ResumeEditorPage() {
         </section>
         )}
 
-        <main ref={previewScrollRef} className="flex-1 overflow-y-auto bg-slate-200/70 relative">
+        <main ref={previewScrollRef} className="flex-1 min-w-0 overflow-auto bg-slate-200/70 relative">
           {focusMode && (
             <button
               type="button"
@@ -584,6 +584,7 @@ export default function ResumeEditorPage() {
             <ResumePreview
               libraries={data?.libraries}
               onPageCountChange={setPageCount}
+              scrollContainerRef={previewScrollRef}
             />
           </div>
         </main>
