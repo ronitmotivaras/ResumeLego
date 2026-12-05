@@ -10,12 +10,21 @@ import {
   Menu,
   Pencil,
   CheckCircle2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { resumeApi } from '../api/resumeApi';
 import { buildResumePdfHtml } from '../utils/exportPdfHtml';
 import { formatLastEdited } from '../utils/formatLastEdited';
 import { useEditorStore } from '../store/useEditorStore';
+import { useEditorUIStore } from '../store/useEditorUIStore';
 import SectionListPanel from '../features/resumes/SectionListPanel';
 import SectionConfigPanel from '../features/resumes/SectionConfigPanel';
 import DesignPanel from '../features/resumes/DesignPanel';
@@ -27,12 +36,83 @@ import ConfirmDialog from '../components/ConfirmDialog';
 export default function ResumeEditorPage() {
   const { id } = useParams();
   const queryClient = useQueryClient();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [isPersonalDrawerOpen, setIsPersonalDrawerOpen] = useState(false);
+  const [pageCount, setPageCount] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isEditingZoom, setIsEditingZoom] = useState(false);
+  const [zoomDraft, setZoomDraft] = useState('');
+  const zoomHoldRef = useRef(null);
+  const previewScrollRef = useRef(null);
   const saveAndLeaveRef = useRef(null);
+
+  const {
+    sidebarOpen,
+    openSectionId,
+    openDesignTopic,
+    focusMode,
+    zoom,
+    fitMode,
+    computedScale,
+    toggleSidebar,
+    closeSection,
+    closeMiddlePanel,
+    toggleFocusMode,
+    exitFocusMode,
+    zoomBy,
+    setZoom,
+    setFitMode,
+  } = useEditorUIStore();
+
+  const displayZoom = fitMode === 'manual' ? zoom : Math.round(computedScale * 100);
+
+  const startZoomHold = (dir) => {
+    zoomBy(dir);
+    const startTime = Date.now();
+    const tick = () => {
+      const elapsed = Date.now() - startTime;
+      const step = elapsed > 600 ? 5 : 1;
+      const delay = elapsed > 600 ? 50 : 120;
+      zoomBy(dir * step);
+      zoomHoldRef.current = setTimeout(tick, delay);
+    };
+    zoomHoldRef.current = setTimeout(tick, 300);
+  };
+
+  const stopZoomHold = () => {
+    if (zoomHoldRef.current) {
+      clearTimeout(zoomHoldRef.current);
+      zoomHoldRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+        e.preventDefault();
+        toggleFocusMode();
+      } else if (e.key === 'Escape') {
+        if (focusMode) {
+          exitFocusMode();
+        } else if ((openSectionId || openDesignTopic) && !isPersonalDrawerOpen && blocker.state !== 'blocked') {
+          closeMiddlePanel();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode, openSectionId, openDesignTopic, isPersonalDrawerOpen, toggleFocusMode, exitFocusMode, closeMiddlePanel]);
+
+  const scrollToPage = (page) => {
+    const target = Math.max(1, Math.min(pageCount, page));
+    setCurrentPage(target);
+    const el = previewScrollRef.current;
+    if (el) {
+      el.scrollTo({ top: (target - 1) * 1123, behavior: 'smooth' });
+    }
+  };
 
   const {
     resume,
@@ -200,9 +280,12 @@ export default function ResumeEditorPage() {
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => setSidebarOpen((prev) => !prev)}
-            className="lg:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
-            aria-label="Toggle sections sidebar"
+            onClick={toggleSidebar}
+            title={sidebarOpen ? 'Hide sections' : 'Show sections'}
+            aria-label={sidebarOpen ? 'Hide sections' : 'Show sections'}
+            aria-expanded={sidebarOpen}
+            aria-controls="editor-sidebar"
+            className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -258,47 +341,33 @@ export default function ResumeEditorPage() {
 
       {/* 3-Panel Editor */}
       <div className="flex-1 flex overflow-hidden relative">
-        <aside
-          className={`fixed lg:static inset-y-0 left-0 top-14 z-30 w-[260px] bg-white border-r border-slate-200 p-3 shrink-0 transition-transform lg:translate-x-0 ${
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
-        >
-          <SectionListPanel
-            onSelectSection={scrollToPreviewSection}
-            collections={data?.libraries?.collections || []}
-          />
-        </aside>
+        {!focusMode && (
+          <aside
+            id="editor-sidebar"
+            className={`fixed lg:static inset-y-0 left-0 top-14 z-30 bg-white border-r border-slate-200 shrink-0 transition-all duration-200 ease-out motion-reduce:transition-none ${
+              sidebarOpen
+                ? 'w-[260px] translate-x-0'
+                : 'w-[260px] -translate-x-full lg:translate-x-0 lg:w-[52px] overflow-hidden'
+            }`}
+          >
+            <SectionListPanel
+              onSelectSection={scrollToPreviewSection}
+              collections={data?.libraries?.collections || []}
+              collapsed={!sidebarOpen}
+            />
+          </aside>
+        )}
 
-        <section className="w-80 bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 overflow-hidden">
-          <div className="p-2 border-b border-slate-200 grid grid-cols-2 gap-1 bg-white shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('content')}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
-                activeTab === 'content'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Content
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('design')}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
-                activeTab === 'design'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Palette className="h-3.5 w-3.5" />
-              Design
-            </button>
-          </div>
+        {!focusMode && (
+          <section
+            id="editor-settings"
+            className={`bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 overflow-hidden transition-all duration-200 ease-out motion-reduce:transition-none ${
+              openSectionId || openDesignTopic ? 'w-80' : 'w-0 border-r-0'
+            }`}
+          >
           <div className="flex-1 overflow-y-auto p-4">
-            {activeTab === 'design' ? (
-              <DesignPanel />
+            {openDesignTopic ? (
+              <DesignPanel topic={openDesignTopic} onClose={closeMiddlePanel} />
             ) : (
               <SectionConfigPanel
                 libraries={data?.libraries}
@@ -307,10 +376,22 @@ export default function ResumeEditorPage() {
             )}
           </div>
         </section>
+        )}
 
-        <main className="flex-1 overflow-y-auto bg-slate-200/70">
+        <main ref={previewScrollRef} className="flex-1 overflow-y-auto bg-slate-200/70 relative">
+          {focusMode && (
+            <button
+              type="button"
+              onClick={exitFocusMode}
+              className="fixed top-16 left-4 z-30 inline-flex items-center gap-1.5 rounded-lg bg-white/95 backdrop-blur border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              Exit focus (Esc)
+            </button>
+          )}
+
           {/* Sticky Status Bar above Preview */}
-          <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3">
+          <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 text-xs min-w-0">
               {saveMutation.isPending ? (
                 <span className="inline-flex items-center gap-1.5 text-slate-500">
@@ -347,8 +428,137 @@ export default function ResumeEditorPage() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {/* Page indicator */}
+              <div className="hidden sm:flex items-center gap-1 text-xs text-slate-600 border-r border-slate-200 pr-2">
+                <button
+                  type="button"
+                  onClick={() => scrollToPage(currentPage - 1)}
+                  disabled={currentPage <= 1}
+                  aria-label="Previous page"
+                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="tabular-nums">
+                  Page {currentPage} of {pageCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => scrollToPage(currentPage + 1)}
+                  disabled={currentPage >= pageCount}
+                  aria-label="Next page"
+                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+                {pageCount > 2 && (
+                  <span className="ml-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                    Your resume is {pageCount} pages
+                  </span>
+                )}
+              </div>
+
+              {/* Zoom controls */}
+              <div className="hidden md:flex items-center gap-1 text-xs text-slate-600 border-r border-slate-200 pr-2">
+                <button
+                  type="button"
+                  onPointerDown={() => startZoomHold(-1)}
+                  onPointerUp={stopZoomHold}
+                  onPointerLeave={stopZoomHold}
+                  onPointerCancel={stopZoomHold}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      zoomBy(-1);
+                    }
+                  }}
+                  aria-label="Zoom out 1%"
+                  className="p-1 rounded hover:bg-slate-100 cursor-pointer select-none"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                {isEditingZoom ? (
+                  <input
+                    type="number"
+                    min={25}
+                    max={300}
+                    autoFocus
+                    value={zoomDraft}
+                    onChange={(e) => setZoomDraft(e.target.value)}
+                    onBlur={() => {
+                      const val = parseInt(zoomDraft, 10);
+                      if (!Number.isNaN(val)) setZoom(val);
+                      setIsEditingZoom(false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        const val = parseInt(zoomDraft, 10);
+                        if (!Number.isNaN(val)) setZoom(val);
+                        setIsEditingZoom(false);
+                      } else if (e.key === 'Escape') {
+                        setIsEditingZoom(false);
+                      }
+                    }}
+                    className="w-12 text-center tabular-nums font-medium border border-slate-300 rounded px-1 py-0.5 text-xs focus:border-slate-900 focus:outline-none"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setZoomDraft(String(displayZoom));
+                      setIsEditingZoom(true);
+                    }}
+                    title="Click to type zoom percentage"
+                    className="w-11 text-center tabular-nums font-medium rounded hover:bg-slate-100 py-0.5 cursor-text"
+                  >
+                    {displayZoom}%
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onPointerDown={() => startZoomHold(1)}
+                  onPointerUp={stopZoomHold}
+                  onPointerLeave={stopZoomHold}
+                  onPointerCancel={stopZoomHold}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      zoomBy(1);
+                    }
+                  }}
+                  aria-label="Zoom in 1%"
+                  className="p-1 rounded hover:bg-slate-100 cursor-pointer select-none"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+                <select
+                  aria-label="Zoom fit mode"
+                  value={fitMode === 'manual' && zoom === 100 ? '100' : fitMode}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '100') setZoom(100);
+                    else setFitMode(val);
+                  }}
+                  className="ml-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
+                >
+                  <option value="width">Fit width</option>
+                  <option value="page">Fit page</option>
+                  <option value="100">100%</option>
+                </select>
+              </div>
+
               <Button
-                variant="secondary"
+                variant="ghost"
+                size="sm"
+                onClick={toggleFocusMode}
+                title="Focus mode (Ctrl+\)"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Focus</span>
+              </Button>
+
+              <Button
+                variant={isDirty ? 'primary' : 'secondary'}
                 size="sm"
                 onClick={handleSave}
                 disabled={!isDirty || saveMutation.isPending}
@@ -366,7 +576,10 @@ export default function ResumeEditorPage() {
           </div>
 
           <div className="p-6">
-            <ResumePreview libraries={data?.libraries} />
+            <ResumePreview
+              libraries={data?.libraries}
+              onPageCountChange={setPageCount}
+            />
           </div>
         </main>
       </div>

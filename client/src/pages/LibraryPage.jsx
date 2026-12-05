@@ -212,9 +212,6 @@ export default function LibraryPage() {
             <div className="text-sm font-semibold text-slate-900">
               Personal Details
             </div>
-            <div className="text-xs text-slate-500">
-              {personal.filled} of {personal.total} fields filled
-            </div>
           </div>
         </div>
         <Link to="/library/personal-details">

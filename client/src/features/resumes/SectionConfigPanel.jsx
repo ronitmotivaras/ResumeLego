@@ -1,8 +1,15 @@
 import { Link } from 'react-router-dom';
-import { ArrowUp, ArrowDown, Plus, X, ExternalLink } from 'lucide-react';
+import { Plus, X, ExternalLink } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { moveItem } from '../../utils/reorder';
+import { useEditorUIStore } from '../../store/useEditorUIStore';
 import Button from '../../components/Button';
+import Switch from '../../components/Switch';
+import SortableList from '../../components/SortableList';
+import DragHandle from '../../components/DragHandle';
+import {
+  resolveSectionType,
+  resolveSectionTitle,
+} from '../../utils/sectionResolver';
 
 function AddableSectionPanel({
   title,
@@ -35,58 +42,47 @@ function AddableSectionPanel({
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Added ({selectedIds.length})
           </div>
-          {selectedIds.map((id, idx) => {
-            const item = itemMap.get(id);
-            if (!item) return null;
-            const isHidden = hiddenDetailsIds.includes(id);
-            return (
-              <div
-                key={id}
-                className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-slate-800 truncate">
-                    {getLabel(item)}
-                  </span>
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => onChangeIds(moveItem(selectedIds, idx, -1))}
-                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === selectedIds.length - 1}
-                      onClick={() => onChangeIds(moveItem(selectedIds, idx, 1))}
-                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
+          <SortableList
+            items={selectedIds.map((id) => itemMap.get(id)).filter(Boolean)}
+            getId={(item) => item._id}
+            onReorder={(reordered) => onChangeIds(reordered.map((item) => item._id))}
+            itemLabel="item"
+            className="space-y-2"
+            renderItem={(item, { dragHandleProps }) => {
+              const id = item._id;
+              const isHidden = hiddenDetailsIds.includes(id);
+              return (
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <DragHandle {...dragHandleProps} aria-label={`Reorder ${getLabel(item)}`} />
+                      <span className="text-sm font-medium text-slate-800 truncate">
+                        {getLabel(item)}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => removeItem(id)}
-                      className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                      className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                      aria-label={`Remove ${getLabel(item)}`}
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                  {showDetailsToggle && (
+                    <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer pl-6">
+                      <input
+                        type="checkbox"
+                        checked={!isHidden}
+                        onChange={() => onToggleDetails(id)}
+                      />
+                      Show bullets / description
+                    </label>
+                  )}
                 </div>
-                {showDetailsToggle && (
-                  <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={!isHidden}
-                      onChange={() => onToggleDetails(id)}
-                    />
-                    Show bullets / description
-                  </label>
-                )}
-              </div>
-            );
-          })}
+              );
+            }}
+          />
         </div>
       )}
 
@@ -122,10 +118,17 @@ function AddableSectionPanel({
 }
 
 export default function SectionConfigPanel({ libraries, onOpenPersonalDetails }) {
-  const { resume, selectedSectionId, updateSectionConfig } = useEditorStore();
+  const {
+    resume,
+    selectedSectionId,
+    updateSectionConfig,
+    renameSection,
+  } = useEditorStore();
+  const { openSectionId, closeSection } = useEditorUIStore();
 
   if (!resume) return null;
-  const section = resume.sections.find((s) => s.id === selectedSectionId);
+  const activeId = openSectionId || selectedSectionId;
+  const section = resume.sections.find((s) => s.id === activeId);
   if (!section) {
     return (
       <div className="text-sm text-slate-500">
@@ -135,58 +138,156 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
   }
 
   const cfg = section.config || {};
+  const effectiveType = resolveSectionType(section, libraries?.collections || []);
+  const displayTitle = resolveSectionTitle(section, libraries?.collections || []);
 
-  if (section.type === 'header') {
-    const fields = [
-      { key: 'email', label: 'Email' },
-      { key: 'phone', label: 'Phone' },
-      { key: 'location', label: 'Location' },
-      { key: 'linkedin', label: 'LinkedIn' },
-      { key: 'github', label: 'GitHub' },
-      { key: 'portfolio', label: 'Portfolio' },
-    ];
+  const renderSectionContent = () => {
+
+  if (effectiveType === 'header') {
+    const profile = libraries?.profile || {};
     const visibleFields = cfg.visibleFields || {};
+
+    const findLinkValue = (key, label) => {
+      if (profile[key]?.trim()) return profile[key].trim();
+      const custom = (profile.customFields || []).find(
+        (cf) => cf.label?.trim().toLowerCase() === label.toLowerCase() && cf.value?.trim()
+      );
+      return custom ? custom.value.trim() : '';
+    };
+
+    const contactFields = [
+      { key: 'email', label: 'Email', value: profile.email?.trim() || '', defaultOn: true },
+      { key: 'phone', label: 'Phone', value: profile.phone?.trim() || '', defaultOn: true },
+      { key: 'location', label: 'Location', value: profile.location?.trim() || '', defaultOn: true },
+    ];
+
+    const linkFields = [
+      { key: 'linkedin', label: 'LinkedIn', value: findLinkValue('linkedin', 'LinkedIn'), defaultOn: true },
+      { key: 'github', label: 'GitHub', value: findLinkValue('github', 'GitHub'), defaultOn: true },
+      { key: 'portfolio', label: 'Portfolio', value: findLinkValue('portfolio', 'Portfolio'), defaultOn: false },
+      { key: 'leetcode', label: 'LeetCode', value: findLinkValue('leetcode', 'LeetCode'), defaultOn: false },
+      { key: 'hackerrank', label: 'HackerRank', value: findLinkValue('hackerrank', 'HackerRank'), defaultOn: false },
+    ];
+
+    const isFieldOn = (f) => {
+      if (!f.value) return false;
+      if (visibleFields[f.key] !== undefined) return visibleFields[f.key];
+      return f.defaultOn;
+    };
+
+    const allStandard = [...contactFields, ...linkFields];
+    const shownCount = allStandard.filter(isFieldOn).length;
+
+    const renderFieldRow = (f) => {
+      const hasValue = Boolean(f.value);
+      const checked = isFieldOn(f);
+      return (
+        <div key={f.key} className="flex items-center gap-2.5 py-1.5">
+          <Switch
+            size="sm"
+            checked={checked}
+            disabled={!hasValue}
+            ariaLabel={`Show ${f.label}`}
+            onChange={(next) =>
+              updateSectionConfig(section.id, {
+                visibleFields: { ...visibleFields, [f.key]: next },
+              })
+            }
+          />
+          <div className="flex-1 min-w-0">
+            <div className="text-xs font-medium text-slate-800 leading-tight">{f.label}</div>
+            {hasValue ? (
+              <div className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
+                {f.value}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-400 leading-tight mt-0.5">
+                <span>Not filled yet</span>
+                <button
+                  type="button"
+                  onClick={onOpenPersonalDetails}
+                  className="text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
 
     return (
       <div className="space-y-4">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">{section.title}</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Choose which fields to show on this resume.
-          </p>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="mt-2"
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
             onClick={onOpenPersonalDetails}
+            className="text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
           >
             Edit personal details
-          </Button>
+          </button>
         </div>
-        <div className="space-y-1.5 bg-white border border-slate-200 rounded-lg p-3">
-          {fields.map(({ key, label }) => (
-            <label
-              key={key}
-              className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={visibleFields[key] !== false}
-                onChange={(e) =>
-                  updateSectionConfig(section.id, {
-                    visibleFields: { ...visibleFields, [key]: e.target.checked },
-                  })
-                }
-              />
-              {label}
-            </label>
-          ))}
+
+        {/* Name & Headline switches */}
+        <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-800">Show name</span>
+            <Switch
+              size="sm"
+              checked={cfg.showName !== false}
+              ariaLabel="Show name"
+              onChange={(showName) => updateSectionConfig(section.id, { showName })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-slate-800">Show headline</div>
+              {profile.headline?.trim() && (
+                <div className="text-[11px] text-slate-500 truncate">
+                  {profile.headline.trim()}
+                </div>
+              )}
+            </div>
+            <Switch
+              size="sm"
+              checked={cfg.showHeadline !== false}
+              ariaLabel="Show headline"
+              onChange={(showHeadline) => updateSectionConfig(section.id, { showHeadline })}
+            />
+          </div>
+        </div>
+
+        {/* Contact & Links */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-500">Fields</span>
+            <span className="text-[11px] text-slate-400 tabular-nums">
+              {shownCount} of {allStandard.length} shown
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+            <div>
+              <div className="text-[11px] font-medium text-slate-400 mb-1">Contact</div>
+              <div className="divide-y divide-slate-100">
+                {contactFields.map(renderFieldRow)}
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-2.5">
+              <div className="text-[11px] font-medium text-slate-400 mb-1">Links</div>
+              <div className="divide-y divide-slate-100">
+                {linkFields.map(renderFieldRow)}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
-  if (section.type === 'summary') {
+  if (effectiveType === 'summary') {
     const summaries = libraries?.summaries || [];
     const selectedSummary = summaries.find((s) => s._id === cfg.summaryId);
 
@@ -252,7 +353,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     );
   }
 
-  if (section.type === 'skills') {
+  if (effectiveType === 'skills') {
     const groups = libraries?.skillGroups || [];
     const selectedIds = cfg.skillGroupIds || [];
     const hiddenSkillIds = cfg.hiddenSkillIds || [];
@@ -327,43 +428,17 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
                         <span className="text-sm font-semibold text-slate-900 truncate">
                           {g.name}
                         </span>
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() =>
-                              updateSectionConfig(section.id, {
-                                skillGroupIds: moveItem(selectedIds, idx, -1),
-                              })
-                            }
-                            className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === selectedIds.length - 1}
-                            onClick={() =>
-                              updateSectionConfig(section.id, {
-                                skillGroupIds: moveItem(selectedIds, idx, 1),
-                              })
-                            }
-                            className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSectionConfig(section.id, {
-                                skillGroupIds: selectedIds.filter((x) => x !== id),
-                              })
-                            }
-                            className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSectionConfig(section.id, {
+                              skillGroupIds: selectedIds.filter((x) => x !== id),
+                            })
+                          }
+                          className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {(g.skillIds || []).map((skill) => {
@@ -443,7 +518,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     updateSectionConfig(section.id, { hiddenDetailsIds: next });
   };
 
-  if (section.type === 'projects') {
+  if (effectiveType === 'projects') {
     return (
       <AddableSectionPanel
         title="Projects"
@@ -459,7 +534,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     );
   }
 
-  if (section.type === 'experience') {
+  if (effectiveType === 'experience') {
     return (
       <AddableSectionPanel
         title="Experience"
@@ -477,7 +552,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     );
   }
 
-  if (section.type === 'education') {
+  if (effectiveType === 'education') {
     return (
       <AddableSectionPanel
         title="Education"
@@ -492,7 +567,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     );
   }
 
-  if (section.type === 'collection') {
+  if (effectiveType === 'collection') {
     const colItems = (libraries?.collectionItems || []).filter(
       (item) => String(item.collectionId) === String(section.collectionId)
     );
@@ -508,7 +583,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     );
   }
 
-  if (section.type === 'custom') {
+  if (effectiveType === 'custom') {
     return (
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-slate-900">{section.title}</h3>
@@ -526,4 +601,54 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
   }
 
   return null;
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Panel Header */}
+      {effectiveType === 'header' ? (
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <h3 className="text-base font-bold text-slate-900">Header</h3>
+          <button
+            type="button"
+            onClick={closeSection}
+            aria-label="Close settings"
+            className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-1 pb-3 border-b border-slate-200">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Section name
+            </label>
+            <button
+              type="button"
+              onClick={closeSection}
+              aria-label="Close settings"
+              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <input
+            type="text"
+            value={section.title ?? ''}
+            onChange={(e) => renameSection(section.id, e.target.value)}
+            onBlur={(e) => {
+              if (!e.target.value.trim()) {
+                renameSection(section.id, displayTitle);
+              }
+            }}
+            placeholder={displayTitle}
+            className="w-full text-base font-bold text-slate-900 bg-transparent border border-transparent hover:border-slate-300 focus:border-slate-900 focus:bg-white rounded-md px-2 py-1 -mx-2 focus:outline-none transition-colors"
+          />
+        </div>
+      )}
+
+      {renderSectionContent()}
+    </div>
+  );
 }

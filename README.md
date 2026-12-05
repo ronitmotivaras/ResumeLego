@@ -1,23 +1,92 @@
 # ResumeLego
 
-Build tailored resumes without coding. Store your skills, skill groups, projects, experience, and education **once** in libraries, then assemble role-specific resumes by selecting which blocks to include.
+> **Build tailored resumes like building blocks.**  
+> Store your experience, projects, skills, and education **once** in reusable libraries—then snap together role-specific resumes in seconds and export to PDF.
+
+---
+
+## Why ResumeLego?
+
+Tailoring a resume for every job application shouldn't mean maintaining dozens of duplicate documents. **ResumeLego** separates your **content** from your **resumes**:
+
+1. **Maintain a single source of truth** in your personal content libraries.
+2. **Assemble targeted resumes** by toggling which blocks to include and arranging their order.
+3. **Export clean, print-ready PDFs** powered by Puppeteer.
+
+---
+
+## Key Features
+
+- **Modular Content Libraries**
+  - Personal Details, Summary, Skills, Skill Groups, Projects, Experience, and Education.
+- **Interactive Resume Editor**
+  - Select, reorder, and customize blocks per resume without duplicating underlying data.
+- **One-Click PDF Export**
+  - Server-side PDF generation using Puppeteer for consistent formatting.
+- **Trash & Recovery**
+  - Soft-delete items safely and restore or permanently remove them anytime.
+- **Secure Authentication**
+  - User accounts with `bcryptjs` password hashing and JWTs stored in `httpOnly` cookies.
+
+---
 
 ## Tech Stack
-- **Frontend:** React, Vite, React Router, Tailwind CSS, Zustand, TanStack Query, Axios, react-hot-toast
-- **Backend:** Node.js, Express (ES Modules), MongoDB + Mongoose, JWT (httpOnly cookie), bcryptjs, Zod
 
-## Setup
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, Vite, React Router, Tailwind CSS v4, Zustand, TanStack Query, Axios, Lucide React, React Hot Toast |
+| **Backend** | Node.js, Express (ES Modules), MongoDB, Mongoose, JWT (`httpOnly` cookies), bcryptjs, Zod, Puppeteer |
 
-### 1. Backend (`server/`)
+---
+
+## Project Structure
+
+```text
+ResumeLego/
+├── client/                 # React + Vite frontend
+│   └── src/
+│       ├── features/       # Feature modules (auth, education, experience, projects, resumes, skills)
+│       └── pages/          # Application pages & routes
+└── server/                 # Express + MongoDB backend
+    └── src/
+        ├── config/         # Database & environment configuration
+        ├── controllers/    # Route handlers
+        ├── middleware/     # Auth & error handling middleware
+        ├── models/         # Mongoose schemas
+        ├── routes/         # API route definitions
+        ├── services/       # Business logic & PDF generation
+        └── utils/          # Shared helpers
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Node.js** (v18+ recommended)
+- **MongoDB** (local instance or MongoDB Atlas connection string)
+
+### 1. Backend Setup (`server/`)
+
 ```bash
 cd server
 npm install
 cp .env.example .env
-# Edit .env and set MONGO_URI, JWT_SECRET, CLIENT_URL
+```
+
+Update `server/.env` with your configuration:
+- `MONGO_URI` — Your MongoDB connection string
+- `JWT_SECRET` — A strong secret key for signing JWTs
+- `CLIENT_URL` — Frontend URL (e.g. `http://localhost:5173`)
+
+Start the backend development server:
+```bash
 npm run dev
 ```
 
-### 2. Frontend (`client/`)
+### 2. Frontend Setup (`client/`)
+
 ```bash
 cd client
 npm install
@@ -25,4 +94,4 @@ cp .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open **[http://localhost:5173](http://localhost:5173)** in your browser.

@@ -80,6 +80,26 @@ export const useEditorStore = create((set) => ({
       return withDirty(state, { ...state.resume, sections: moved });
     }),
 
+  reorderSections: (newSections) =>
+    set((state) => {
+      if (!state.resume) return state;
+      const reordered = newSections.map((sec, idx) => ({
+        ...sec,
+        order: idx,
+      }));
+      return withDirty(state, { ...state.resume, sections: reordered });
+    }),
+
+  restoreSection: (section, index) =>
+    set((state) => {
+      if (!state.resume || !section) return state;
+      const sorted = [...state.resume.sections].sort((a, b) => a.order - b.order);
+      const insertAt = Math.max(0, Math.min(index ?? sorted.length, sorted.length));
+      sorted.splice(insertAt, 0, section);
+      const normalized = sorted.map((sec, idx) => ({ ...sec, order: idx }));
+      return withDirty(state, { ...state.resume, sections: normalized });
+    }),
+
   toggleSectionVisibility: (id) =>
     set((state) => {
       if (!state.resume) return state;

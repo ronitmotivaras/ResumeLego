@@ -27,7 +27,7 @@ export default function TopBar({ onToggleSidebar }) {
   }, []);
 
   return (
-    <header className="no-print fixed top-0 left-0 right-0 z-40 h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between">
+    <header className="no-print fixed top-0 left-0 right-0 z-40 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 flex items-center justify-between">
       <div className="flex items-center gap-3">
         {onToggleSidebar && (
           <button
@@ -41,7 +41,7 @@ export default function TopBar({ onToggleSidebar }) {
         )}
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => navigate('/')}
           className="flex items-center gap-2 text-slate-900 hover:opacity-85 transition-opacity cursor-pointer"
         >
           <span className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center">

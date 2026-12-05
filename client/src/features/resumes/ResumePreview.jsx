@@ -1,7 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { Mail, Phone, MapPin, Globe, Code } from 'lucide-react';
+
+function LinkedinIcon({ className = 'h-3 w-3 shrink-0' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+      <rect width="4" height="12" x="2" y="9" />
+      <circle cx="4" cy="4" r="2" />
+    </svg>
+  );
+}
+
+function GithubIcon({ className = 'h-3 w-3 shrink-0' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+      <path d="M9 18c-4.51 2-5-2-7-2" />
+    </svg>
+  );
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatResumeDate(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  const match = str.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
+  if (match) {
+    const year = match[1];
+    const monthIdx = parseInt(match[2], 10) - 1;
+    if (monthIdx >= 0 && monthIdx < 12) {
+      return `${MONTHS[monthIdx]} ${year}`;
+    }
+  }
+  return str;
+}
+import { useEditorUIStore } from '../../store/useEditorUIStore';
+import {
+  resolveSectionType,
+  resolveSectionTitle,
+} from '../../utils/sectionResolver';
 
 const A4_WIDTH_PX = 794; // 210mm at 96dpi
+const A4_HEIGHT_PX = 1123; // 297mm at 96dpi
 
 function fontCss(f) {
   if (!f) return {};
@@ -12,23 +54,69 @@ function fontCss(f) {
   };
 }
 
-export default function ResumePreview({ libraries }) {
-  const { resume, selectedSectionId } = useEditorStore();
+export default function ResumePreview({ libraries, onPageCountChange }) {
+  const { resume, selectSection } = useEditorStore();
+  const { zoom, fitMode, zoomBy, openSection, setComputedScale } = useEditorUIStore();
   const containerRef = useRef(null);
+  const pageRef = useRef(null);
   const [scale, setScale] = useState(1);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const updateScale = () => {
-      const available = el.clientWidth - 24;
-      setScale(Math.min(1, Math.max(0.3, available / A4_WIDTH_PX)));
+      let nextScale = 1;
+      if (fitMode === 'manual') {
+        nextScale = zoom / 100;
+      } else {
+        const availW = Math.max(240, el.clientWidth - 32);
+        const availH = Math.max(320, el.clientHeight - 32);
+        if (fitMode === 'page') {
+          nextScale = Math.max(0.3, Math.min(availW / A4_WIDTH_PX, availH / A4_HEIGHT_PX, 1.5));
+        } else {
+          nextScale = Math.max(0.3, Math.min(availW / A4_WIDTH_PX, 1.5));
+        }
+      }
+      setScale(nextScale);
+      setComputedScale(nextScale);
     };
     updateScale();
     const observer = new ResizeObserver(updateScale);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [fitMode, zoom, setComputedScale]);
+
+  useEffect(() => {
+    const el = pageRef.current;
+    if (!el || !onPageCountChange) return;
+    const updatePages = () => {
+      const count = Math.max(1, Math.ceil(el.scrollHeight / A4_HEIGHT_PX));
+      onPageCountChange(count);
+    };
+    updatePages();
+    const observer = new ResizeObserver(updatePages);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [onPageCountChange, resume]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        if (e.deltaY < 0) zoomBy(5);
+        else if (e.deltaY > 0) zoomBy(-5);
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomBy]);
+
+  const handleSelectFromPreview = (secId) => {
+    selectSection(secId);
+    openSection(secId);
+  };
 
   if (!resume || !libraries) return null;
 
@@ -103,55 +191,118 @@ export default function ResumePreview({ libraries }) {
       )}
       {visibleSections.map((sec) => {
         const cfg = sec.config || {};
+        const effectiveType = resolveSectionType(sec, libraries?.collections || []);
+        const sectionTitle = resolveSectionTitle(sec, libraries?.collections || []);
 
-        if (sec.type === 'header') {
+        if (effectiveType === 'header') {
           const vf = cfg.visibleFields || {};
-          const contacts = [
-            vf.email !== false && profile.email,
-            vf.phone !== false && profile.phone,
-            vf.location !== false && profile.location,
-            vf.linkedin !== false && profile.linkedin,
-            vf.github !== false && profile.github,
-            vf.portfolio !== false && profile.portfolio,
-            ...(profile.customFields || [])
-              .filter((cf) => cf.value?.trim())
-              .map((cf) => (cf.label?.trim() ? `${cf.label}: ${cf.value}` : cf.value)),
-          ].filter(Boolean);
+          const headerTheme = theme.header || {};
+          const layout = headerTheme.layout || (isModern ? 'left' : 'centered');
+          const showIcons = headerTheme.showIcons !== false;
+          const linkTextMode = headerTheme.linkText || 'short';
+          const separator = headerTheme.separator || '|';
+          const isLeft = layout === 'left';
+
+          const seen = new Set();
+          const findVal = (key, label) => {
+            if (profile[key]?.trim()) return profile[key].trim();
+            const custom = (profile.customFields || []).find(
+              (cf) => cf.label?.trim().toLowerCase() === label.toLowerCase() && cf.value?.trim()
+            );
+            return custom ? custom.value.trim() : '';
+          };
+
+          const isOn = (key, defaultOn) =>
+            vf[key] !== undefined ? vf[key] : defaultOn;
+
+          const items = [];
+          const pushItem = (key, rawVal, label, Icon, isLink = false) => {
+            const trimmed = rawVal?.trim();
+            if (!trimmed) return;
+            const norm = trimmed.toLowerCase();
+            if (seen.has(norm)) return;
+            seen.add(norm);
+
+            let display = trimmed;
+            let href = null;
+            if (key === 'email') {
+              href = `mailto:${trimmed}`;
+            } else if (isLink) {
+              href = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+              display = linkTextMode === 'short' ? label : trimmed;
+            }
+
+            items.push({ key, display, href, Icon });
+          };
+
+          if (isOn('email', true)) pushItem('email', profile.email, 'Email', Mail, false);
+          if (isOn('phone', true)) pushItem('phone', profile.phone, 'Phone', Phone, false);
+          if (isOn('location', true)) pushItem('location', profile.location, 'Location', MapPin, false);
+          if (isOn('linkedin', true)) pushItem('linkedin', findVal('linkedin', 'LinkedIn'), 'LinkedIn', LinkedinIcon, true);
+          if (isOn('github', true)) pushItem('github', findVal('github', 'GitHub'), 'GitHub', GithubIcon, true);
+          if (isOn('portfolio', false)) pushItem('portfolio', findVal('portfolio', 'Portfolio'), 'Portfolio', Globe, true);
+          if (isOn('leetcode', false)) pushItem('leetcode', findVal('leetcode', 'LeetCode'), 'LeetCode', Code, true);
+          if (isOn('hackerrank', false)) pushItem('hackerrank', findVal('hackerrank', 'HackerRank'), 'HackerRank', Code, true);
 
           return (
             <header
               key={sec.id}
               id={`preview-section-${sec.id}`}
-              className={
-                selectedSectionId === sec.id
-                  ? 'ring-1 ring-slate-300 rounded print:ring-0'
-                  : ''
-              }
+              onClick={() => handleSelectFromPreview(sec.id)}
+              className="cursor-pointer hover:outline hover:outline-1 hover:outline-slate-300 rounded print:outline-none"
               style={{
-                marginBottom: `${theme.sectionSpacing || 12}px`,
+                marginBottom: `${theme.sectionGap ?? theme.sectionSpacing ?? 12}pt`,
                 borderLeft: isModern ? `4px solid ${accent}` : 'none',
                 paddingLeft: isModern ? '10px' : '0',
-                textAlign: isModern ? 'left' : 'center',
+                textAlign: isLeft ? 'left' : 'center',
               }}
             >
-              <div style={{ ...fontCss(fonts.name), color: isModern ? accent : '#0f172a' }}>
-                {profile.fullName || 'Your Name'}
-              </div>
-              {profile.headline && (
+              {cfg.showName !== false && (
+                <div style={{ ...fontCss(fonts.name), color: isModern ? accent : '#0f172a' }}>
+                  {profile.fullName || 'Your Name'}
+                </div>
+              )}
+              {cfg.showHeadline !== false && profile.headline?.trim() && (
                 <div style={{ ...fontCss(fonts.subHeading), color: '#475569', marginTop: '2px' }}>
                   {profile.headline}
                 </div>
               )}
-              {contacts.length > 0 && (
+              {items.length > 0 && (
                 <div
                   style={{ ...fontCss(fonts.small), color: '#475569', marginTop: '4px' }}
-                  className={`flex flex-wrap gap-x-3 gap-y-0.5 ${
-                    isModern ? 'justify-start' : 'justify-center'
+                  className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 ${
+                    isLeft ? 'justify-start' : 'justify-center'
                   }`}
                 >
-                  {contacts.map((c, i) => (
-                    <span key={i}>{c}</span>
-                  ))}
+                  {items.map((item, idx) => {
+                    const Icon = item.Icon;
+                    const content = (
+                      <span className="inline-flex items-center gap-1">
+                        {showIcons && Icon && <Icon className="h-3 w-3 shrink-0" />}
+                        <span>{item.display}</span>
+                      </span>
+                    );
+                    return (
+                      <span key={item.key} className="inline-flex items-center gap-3">
+                        {!showIcons && idx > 0 && separator !== ' ' && (
+                          <span className="text-slate-300">{separator}</span>
+                        )}
+                        {item.href ? (
+                          <a
+                            href={item.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="hover:underline"
+                          >
+                            {content}
+                          </a>
+                        ) : (
+                          content
+                        )}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </header>
@@ -162,7 +313,7 @@ export default function ResumePreview({ libraries }) {
           cfg.summaryOverride?.trim() ||
           summaryMap.get(cfg.summaryId)?.text ||
           '';
-        if (sec.type === 'summary' && summaryText) {
+        if (effectiveType === 'summary' && summaryText) {
           return (
             <section
               key={sec.id}
@@ -175,7 +326,7 @@ export default function ResumePreview({ libraries }) {
           );
         }
 
-        if (sec.type === 'skills') {
+        if (effectiveType === 'skills') {
           const selectedGroups = (cfg.skillGroupIds || [])
             .map((id) => skillGroupMap.get(id))
             .filter(Boolean);
@@ -204,11 +355,15 @@ export default function ResumePreview({ libraries }) {
                     const visibleSkills = (g.skillIds || []).filter(
                       (s) => !hidden.includes(s._id)
                     );
-                    if (visibleSkills.length === 0) return null;
                     return (
                       <div key={g._id} style={fontCss(fonts.body)}>
-                        <span style={fontCss(fonts.subHeading)}>{g.name}: </span>
-                        <span>{visibleSkills.map((s) => s.name).join(', ')}</span>
+                        <span style={fontCss(fonts.subHeading)}>
+                          {g.name}
+                          {visibleSkills.length > 0 ? ': ' : ''}
+                        </span>
+                        {visibleSkills.length > 0 && (
+                          <span>{visibleSkills.map((s) => s.name).join(', ')}</span>
+                        )}
                       </div>
                     );
                   })}
@@ -218,7 +373,7 @@ export default function ResumePreview({ libraries }) {
           );
         }
 
-        if (sec.type === 'experience') {
+        if (effectiveType === 'experience') {
           const items = (cfg.experienceIds || [])
             .map((id) => expMap.get(id))
             .filter(Boolean);
@@ -240,7 +395,7 @@ export default function ResumePreview({ libraries }) {
                         {exp.role} — {exp.company}
                       </div>
                       <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0">
-                        {[exp.location, `${exp.startDate} – ${exp.current ? 'Present' : exp.endDate}`]
+                        {[exp.location, `${formatResumeDate(exp.startDate)} – ${exp.current ? 'Present' : formatResumeDate(exp.endDate)}`]
                           .filter(Boolean)
                           .join(' | ')}
                       </div>
@@ -261,7 +416,7 @@ export default function ResumePreview({ libraries }) {
           );
         }
 
-        if (sec.type === 'projects') {
+        if (effectiveType === 'projects') {
           const items = (cfg.projectIds || [])
             .map((id) => projectMap.get(id))
             .filter(Boolean);
@@ -290,7 +445,7 @@ export default function ResumePreview({ libraries }) {
                       </div>
                       {(p.startDate || p.endDate) && (
                         <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0">
-                          {[p.startDate, p.endDate].filter(Boolean).join(' – ')}
+                          {[formatResumeDate(p.startDate), formatResumeDate(p.endDate)].filter(Boolean).join(' – ')}
                         </div>
                       )}
                     </div>
@@ -315,7 +470,7 @@ export default function ResumePreview({ libraries }) {
           );
         }
 
-        if (sec.type === 'education') {
+        if (effectiveType === 'education') {
           const items = (cfg.educationIds || [])
             .map((id) => eduMap.get(id))
             .filter(Boolean);
@@ -346,7 +501,7 @@ export default function ResumePreview({ libraries }) {
                     </div>
                     {(ed.startDate || ed.endDate) && (
                       <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0">
-                        {[ed.startDate, ed.endDate].filter(Boolean).join(' – ')}
+                        {[formatResumeDate(ed.startDate), formatResumeDate(ed.endDate)].filter(Boolean).join(' – ')}
                       </div>
                     )}
                   </div>
@@ -356,7 +511,7 @@ export default function ResumePreview({ libraries }) {
           );
         }
 
-        if (sec.type === 'collection') {
+        if (effectiveType === 'collection') {
           const col = collectionMap.get(sec.collectionId);
           const items = (cfg.itemIds || [])
             .map((id) => collectionItemMap.get(id))
@@ -400,7 +555,7 @@ export default function ResumePreview({ libraries }) {
                         </div>
                         {(item.startDate || item.endDate) && (
                           <div style={{ ...fontCss(fonts.small), color: '#475569' }} className="shrink-0">
-                            {[item.startDate, item.endDate].filter(Boolean).join(' – ')}
+                            {[formatResumeDate(item.startDate), formatResumeDate(item.endDate)].filter(Boolean).join(' – ')}
                           </div>
                         )}
                       </div>
@@ -421,7 +576,7 @@ export default function ResumePreview({ libraries }) {
           );
         }
 
-        if (sec.type === 'custom' && cfg.content) {
+        if (effectiveType === 'custom' && cfg.content) {
           return (
             <section
               key={sec.id}

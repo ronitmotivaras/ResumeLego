@@ -25,7 +25,32 @@ export async function createStartersForNewUser(userId) {
   await Collection.insertMany(docs);
 }
 
+const OLD_DEFAULT_NAMES = {
+  skills: ['skill groups', 'skills'],
+  projects: ['projects'],
+  experience: ['experiences', 'experience'],
+  education: ['educations', 'education'],
+  summary: ['summaries', 'summary'],
+  certifications: ['certifications'],
+  achievements: ['achievements'],
+};
+
 export async function migrateExistingUsersToStarters() {
+  // Normalize any starter collection still using an old default name
+  for (const starter of STARTER_COLLECTIONS) {
+    const oldNames = OLD_DEFAULT_NAMES[starter.key] || [];
+    if (oldNames.length === 0) continue;
+    const regexes = oldNames.map((n) => new RegExp(`^${n}$`, 'i'));
+    await Collection.updateMany(
+      {
+        isStarter: true,
+        templateType: starter.templateType,
+        name: { $in: regexes },
+      },
+      { $set: { name: starter.name } }
+    );
+  }
+
   const users = await User.find({}).select('_id').lean();
   for (const u of users) {
     const existingCount = await Collection.countDocuments({ userId: u._id });
