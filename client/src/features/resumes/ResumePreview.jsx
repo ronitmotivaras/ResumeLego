@@ -136,7 +136,10 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
     return () => observer.disconnect();
   }, [onPageCountChange, setPageCount, resume]);
 
-  const handleSelectFromPreview = (secId) => {
+  const handleSelectFromPreview = (secId, e) => {
+    if (useEditorUIStore.getState().focusMode) return;
+    if (e?.target?.closest?.('a')) return;
+    if (window.getSelection?.()?.toString()) return;
     selectSection(secId);
     openSection(secId);
   };
@@ -273,27 +276,14 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
           data-export-ignore="true"
           className="relative h-[240mm] flex items-center justify-center select-none"
         >
-          <span className="absolute top-0 right-0 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-            Editor only
-          </span>
           <div className="max-w-xs w-full rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm space-y-3">
-            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-              <FileText className="h-4 w-4" />
+            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+              <FileText className="h-3.5 w-3.5" />
             </div>
             <div className="space-y-1">
               <h3 className="text-sm font-semibold text-slate-900">Your resume is empty</h3>
-              <p className="text-xs text-slate-500">
-                Start with your header. Then add the sections you need.
-              </p>
+              <p className="text-xs text-slate-400">Add a section from the left to start.</p>
             </div>
-            <button
-              type="button"
-              onClick={() => addSection('header')}
-              className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer transition-colors"
-            >
-              Add header
-            </button>
-            <p className="text-[11px] text-slate-400">Or pick a section on the left</p>
           </div>
         </div>
       ) : visibleSections.length === 0 ? (

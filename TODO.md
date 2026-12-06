@@ -1,5 +1,6 @@
 # ResumeLego Tasks
 
+- [x] Improve "Your resume is empty" box in preview (softer/smaller icon + "Add a section from the left to start.")
 - [x] Shared `<DateField />` (Month + Year dropdowns) in Experience, Projects ("Ongoing" -> "Present"), Education, Certifications, Achievements (single date + "Old date" for legacy text)
 - [x] 7: Summary panel with Added and Library cards (one summary at a time, "Use instead", "Change"), "+ New summary for this resume", "Manage summaries" drawer, empty state, no dropdown or textarea
 - [x] 6: Skills: drag the groups, drag the chips inside a group, hide a chip with x, "N hidden - Show", "Reset to Library order", Single list drag order (hiddenSkillIds, skillOrder, singleListOrder)

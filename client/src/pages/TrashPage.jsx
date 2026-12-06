@@ -28,6 +28,7 @@ export default function TrashPage() {
     enterSelectMode,
     exitSelectMode,
     toggleSelect,
+    selectButtonRef,
   } = useSelectMode();
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
@@ -97,13 +98,14 @@ export default function TrashPage() {
           resumes.length > 0 &&
           (selectMode ? (
             <>
-              <span className="text-sm text-slate-600" aria-live="polite">
+              <span key="count" className="text-sm text-slate-600" aria-live="polite">
                 {selectedIds.length} selected
               </span>
-              <Button variant="secondary" size="sm" onClick={exitSelectMode}>
+              <Button key="cancel" variant="secondary" size="sm" onClick={exitSelectMode}>
                 Cancel
               </Button>
               <Button
+                key="delete"
                 variant="dangerOutline"
                 size="sm"
                 disabled={selectedIds.length === 0}
@@ -115,10 +117,11 @@ export default function TrashPage() {
             </>
           ) : (
             <>
-              <Button variant="secondary" size="sm" onClick={enterSelectMode}>
+              <Button key="select" ref={selectButtonRef} variant="secondary" size="sm" onClick={enterSelectMode}>
                 Select
               </Button>
               <Button
+                key="empty"
                 variant="secondary"
                 size="sm"
                 onClick={() => setConfirmEmpty(true)}

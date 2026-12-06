@@ -41,6 +41,9 @@ export default function DashboardPage() {
     exitSelectMode,
     toggleSelect,
     toggleSelectAll,
+    selectButtonRef,
+    selectAllRef,
+    emptyFallbackRef,
   } = useSelectMode();
   const [confirmBulkTrash, setConfirmBulkTrash] = useState(false);
   const [isBulkTrashing, setIsBulkTrashing] = useState(false);
@@ -330,13 +333,14 @@ export default function DashboardPage() {
         actions={
           selectMode ? (
             <>
-              <span className="text-sm text-slate-600" aria-live="polite">
+              <span key="count" className="text-sm text-slate-600" aria-live="polite">
                 {selectedIds.length} selected
               </span>
-              <Button variant="secondary" size="sm" onClick={exitSelectMode}>
+              <Button key="cancel" variant="secondary" size="sm" onClick={exitSelectMode}>
                 Cancel
               </Button>
               <Button
+                key="delete"
                 variant="dangerOutline"
                 size="sm"
                 disabled={selectedIds.length === 0}
@@ -349,11 +353,11 @@ export default function DashboardPage() {
           ) : (
             <>
               {resumes.length > 0 && (
-                <Button variant="secondary" size="sm" onClick={enterSelectMode}>
+                <Button key="select" ref={selectButtonRef} variant="secondary" size="sm" onClick={enterSelectMode}>
                   Select
                 </Button>
               )}
-              <Button onClick={() => setIsCreateOpen(true)}>
+              <Button key="new" onClick={() => setIsCreateOpen(true)}>
                 <Plus className="h-4 w-4" />
                 New resume
               </Button>
@@ -424,19 +428,10 @@ export default function DashboardPage() {
           <h2 className="mt-3 text-base font-semibold text-slate-900">
             Create your first resume
           </h2>
-          <p className="mt-1 text-sm text-slate-600 max-w-md mx-auto">
-            Save your details once in the Library, then pick what each resume shows.
-          </p>
-          <div className="mt-5 flex items-center justify-center gap-3">
+          <div className="mt-5 flex items-center justify-center">
             <Button onClick={() => setIsCreateOpen(true)}>
               New resume
             </Button>
-            <Link
-              to="/library"
-              className="text-sm font-medium text-slate-600 hover:text-slate-900 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors"
-            >
-              Go to Library
-            </Link>
           </div>
         </div>
       ) : filteredResumes.length === 0 ? (

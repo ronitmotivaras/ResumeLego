@@ -18,6 +18,8 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { resumeApi } from '../api/resumeApi';
@@ -42,15 +44,11 @@ export default function ResumeEditorPage() {
   const [isPersonalDrawerOpen, setIsPersonalDrawerOpen] = useState(false);
   const [pageCount, setPageCount] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isEditingZoom, setIsEditingZoom] = useState(false);
-  const [zoomDraft, setZoomDraft] = useState('');
-  const [zoomSensitivity, setZoomSensitivity] = useState(() => {
-    try {
-      return localStorage.getItem('zoomSensitivity') || 'medium';
-    } catch {
-      return 'medium';
-    }
-  });
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
+  const [toolbarWidth, setToolbarWidth] = useState(1000);
+  const toolbarRef = useRef(null);
+  const zoomMenuRef = useRef(null);
+  const zoomBtnRef = useRef(null);
   const zoomHoldRef = useRef(null);
   const previewScrollRef = useRef(null);
   const saveAndLeaveRef = useRef(null);
@@ -74,6 +72,32 @@ export default function ResumeEditorPage() {
   } = useEditorUIStore();
 
   const displayZoom = fitMode === 'manual' ? zoom : Math.round(computedScale * 100);
+
+  useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    const obs = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setToolbarWidth(entry.contentRect.width);
+      }
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!zoomMenuOpen) return;
+    const onDown = (e) => {
+      if (zoomMenuRef.current && !zoomMenuRef.current.contains(e.target)) {
+        setZoomMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [zoomMenuOpen]);
+
+  const isNarrowToolbar = toolbarWidth < 760;
+  const isVeryNarrowToolbar = toolbarWidth < 560;
 
   const startZoomHold = (dir) => {
     zoomBy(dir);
@@ -387,7 +411,10 @@ export default function ResumeEditorPage() {
           )}
 
           {/* Fixed Toolbar above Preview ScrollArea */}
-          <div className="shrink-0 z-20 bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
+          <div
+            ref={toolbarRef}
+            className="shrink-0 z-20 bg-white border-b border-slate-200 px-4 h-11 flex items-center justify-between gap-2"
+          >
             <div className="flex items-center gap-2 text-xs min-w-0">
               {saveMutation.isPending ? (
                 <span className="inline-flex items-center gap-1.5 text-slate-500">
@@ -470,7 +497,7 @@ export default function ResumeEditorPage() {
               </div>
 
               {/* Zoom controls */}
-              <div className="hidden md:flex items-center gap-1 text-xs text-slate-600 border-r border-slate-200 pr-2">
+              <div className="hidden md:flex items-center gap-0.5 text-xs text-slate-600 border-r border-slate-200 pr-2">
                 <button
                   type="button"
                   onPointerDown={() => startZoomHold(-1)}
@@ -488,43 +515,70 @@ export default function ResumeEditorPage() {
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                {isEditingZoom ? (
-                  <input
-                    type="number"
-                    min={25}
-                    max={300}
-                    autoFocus
-                    value={zoomDraft}
-                    onChange={(e) => setZoomDraft(e.target.value)}
-                    onBlur={() => {
-                      const val = parseInt(zoomDraft, 10);
-                      if (!Number.isNaN(val)) setZoom(val);
-                      setIsEditingZoom(false);
-                    }}
+                <div ref={zoomMenuRef} className="relative">
+                  <button
+                    ref={zoomBtnRef}
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={zoomMenuOpen}
+                    onClick={() => setZoomMenuOpen((o) => !o)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        const val = parseInt(zoomDraft, 10);
-                        if (!Number.isNaN(val)) setZoom(val);
-                        setIsEditingZoom(false);
-                      } else if (e.key === 'Escape') {
-                        setIsEditingZoom(false);
+                      if (e.key === 'Escape') {
+                        setZoomMenuOpen(false);
+                        zoomBtnRef.current?.focus();
                       }
                     }}
-                    className="w-12 text-center tabular-nums font-medium border border-slate-300 rounded px-1 py-0.5 text-xs focus:border-slate-900 focus:outline-none"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setZoomDraft(String(displayZoom));
-                      setIsEditingZoom(true);
-                    }}
-                    title="Click to type zoom percentage"
-                    className="w-11 text-center tabular-nums font-medium rounded hover:bg-slate-100 py-0.5 cursor-text"
+                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium tabular-nums text-slate-700 hover:bg-slate-100 cursor-pointer"
                   >
-                    {displayZoom}%
+                    <span>{displayZoom}%</span>
+                    <ChevronDown className="h-3 w-3 text-slate-400" />
                   </button>
-                )}
+                  {zoomMenuOpen && (
+                    <div
+                      role="menu"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setZoomMenuOpen(false);
+                          zoomBtnRef.current?.focus();
+                        }
+                      }}
+                      className="absolute right-0 mt-1 w-32 rounded-lg border border-slate-200 bg-white py-1 shadow-lg z-30"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setFitMode('width');
+                          setZoomMenuOpen(false);
+                          zoomBtnRef.current?.focus();
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span>Fit width</span>
+                        {fitMode === 'width' && <Check className="h-3.5 w-3.5 text-slate-900" />}
+                      </button>
+                      {[50, 75, 100, 125, 150, 200].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setZoom(pct);
+                            setZoomMenuOpen(false);
+                            zoomBtnRef.current?.focus();
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span>{pct}%</span>
+                          {fitMode === 'manual' && displayZoom === pct && (
+                            <Check className="h-3.5 w-3.5 text-slate-900" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   onPointerDown={() => startZoomHold(1)}
@@ -542,51 +596,6 @@ export default function ResumeEditorPage() {
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
-                <input
-                  type="range"
-                  min={25}
-                  max={300}
-                  step={1}
-                  value={displayZoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
-                  aria-label="Zoom slider"
-                  title={`Zoom: ${displayZoom}%`}
-                  className="hidden lg:block w-16 accent-slate-800 cursor-pointer"
-                />
-                <select
-                  aria-label="Zoom fit mode"
-                  value={fitMode === 'manual' ? (zoom === 100 ? '100' : 'custom') : fitMode}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === '100') setZoom(100);
-                    else if (val !== 'custom') setFitMode(val);
-                  }}
-                  className="ml-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
-                >
-                  <option value="width">Fit width</option>
-                  <option value="page">Fit page</option>
-                  <option value="100">100%</option>
-                  {fitMode === 'manual' && zoom !== 100 && <option value="custom">Custom</option>}
-                </select>
-                <select
-                  aria-label="Zoom sensitivity"
-                  title="Zoom sensitivity"
-                  value={zoomSensitivity}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setZoomSensitivity(val);
-                    try {
-                      localStorage.setItem('zoomSensitivity', val);
-                    } catch {
-                      // ignore storage errors
-                    }
-                  }}
-                  className="hidden xl:block rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-medium text-slate-600 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
-                >
-                  <option value="low">Sens: Low</option>
-                  <option value="medium">Sens: Med</option>
-                  <option value="high">Sens: High</option>
-                </select>
               </div>
 
               <Button
@@ -623,9 +632,23 @@ export default function ResumeEditorPage() {
               libraries={data?.libraries}
               onPageCountChange={setPageCount}
               scrollContainerRef={previewScrollRef}
-              zoomSensitivity={zoomSensitivity}
             />
           </div>
+          {fitMode === 'manual' && !focusMode && 794 * computedScale > toolbarWidth - 48 && (
+            <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
+              <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-slate-900/90 text-white px-3 py-1.5 text-xs shadow-lg">
+                <span>Page is wider than the view</span>
+                <span className="text-slate-400">·</span>
+                <button
+                  type="button"
+                  onClick={() => setFitMode('width')}
+                  className="font-semibold underline hover:text-slate-200 cursor-pointer"
+                >
+                  Fit width
+                </button>
+              </div>
+            </div>
+          )}
         </main>
       </div>
 

@@ -1,8 +1,12 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 export function useSelectMode() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const selectButtonRef = useRef(null);
+  const selectAllRef = useRef(null);
+  const emptyFallbackRef = useRef(null);
+  const prevSelectModeRef = useRef(false);
 
   const enterSelectMode = useCallback(() => {
     setSelectMode(true);
@@ -25,6 +29,21 @@ export function useSelectMode() {
   }, []);
 
   useEffect(() => {
+    const wasSelectMode = prevSelectModeRef.current;
+    prevSelectModeRef.current = selectMode;
+
+    if (!wasSelectMode && selectMode) {
+      selectAllRef.current?.focus({ preventScroll: true });
+    } else if (wasSelectMode && !selectMode) {
+      if (selectButtonRef.current) {
+        selectButtonRef.current.focus({ preventScroll: true });
+      } else {
+        emptyFallbackRef.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [selectMode]);
+
+  useEffect(() => {
     if (!selectMode) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -43,5 +62,8 @@ export function useSelectMode() {
     exitSelectMode,
     toggleSelect,
     toggleSelectAll,
+    selectButtonRef,
+    selectAllRef,
+    emptyFallbackRef,
   };
 }
