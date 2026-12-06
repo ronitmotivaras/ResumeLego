@@ -8,7 +8,7 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
-import Modal from '../components/Modal';
+import CenteredDialog from '../components/CenteredDialog';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function SummaryPage() {
@@ -246,12 +246,26 @@ export default function SummaryPage() {
         </div>
       )}
 
-      <Modal
-        isOpen={isOpen}
+      <CenteredDialog
+        open={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit summary' : 'Add summary'}
+        title={editing ? 'Edit summary' : 'New summary'}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="summary-form"
+              disabled={createMutation.isPending || updateMutation.isPending}
+            >
+              {editing ? 'Save changes' : 'Add summary'}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="summary-form" onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Label"
             required
@@ -277,19 +291,8 @@ export default function SummaryPage() {
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
             />
           </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={closeModal}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={createMutation.isPending || updateMutation.isPending}
-            >
-              {editing ? 'Save changes' : 'Add summary'}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </CenteredDialog>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}

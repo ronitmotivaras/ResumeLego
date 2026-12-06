@@ -7,7 +7,7 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
-import Modal from '../components/Modal';
+import CenteredDialog from '../components/CenteredDialog';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
@@ -197,11 +197,11 @@ export default function SkillGroupsPage({ embedded = false }) {
         <PageHeader
           backLink={{ to: '/library', label: 'Back to library' }}
           title="Skill groups"
-          subtitle="Group skills by role (e.g. &quot;AI&quot;, &quot;MERN&quot;) and set their display order."
+          subtitle="Group skills by role, for example AI or MERN, and set their display order."
           actions={
             <Button onClick={openCreate}>
               <Plus className="h-4 w-4" />
-              New group
+              Add group
             </Button>
           }
         />
@@ -307,13 +307,26 @@ export default function SkillGroupsPage({ embedded = false }) {
         </div>
       )}
 
-      <Modal
-        isOpen={isOpen}
+      <CenteredDialog
+        open={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit Skill Group' : 'New Skill Group'}
-        maxWidth="max-w-xl"
+        title={editing ? 'Edit skill group' : 'New skill group'}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="skill-group-form"
+              disabled={createMutation.isPending || updateMutation.isPending}
+            >
+              {editing ? 'Save changes' : 'Add group'}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="skill-group-form" onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Group Name"
             required
@@ -356,19 +369,8 @@ export default function SkillGroupsPage({ embedded = false }) {
             </Button>
           </div>
 
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={closeModal}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={createMutation.isPending || updateMutation.isPending}
-            >
-              {editing ? 'Save Changes' : 'Create Group'}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </CenteredDialog>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}

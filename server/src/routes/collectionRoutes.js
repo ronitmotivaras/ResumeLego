@@ -6,7 +6,6 @@ import {
   createCollection,
   updateCollection,
   deleteCollection,
-  bulkDeleteCollections,
   getCollectionItems,
   createCollectionItem,
   updateCollectionItem,
@@ -80,7 +79,6 @@ router.use(protect);
 router.get('/', getCollections);
 router.get('/starters', getMissingStarters);
 router.post('/', validate(createSchema), createCollection);
-router.delete('/', bulkDeleteCollections);
 router.put('/:id', validate(renameSchema), updateCollection);
 router.delete('/:id', deleteCollection);
 

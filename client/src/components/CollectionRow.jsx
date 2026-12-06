@@ -1,18 +1,28 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { STARTER_META, formatCount } from '../constants/starterCollections';
 
 export default function CollectionRow({
   collection,
-  selectMode,
-  checked,
-  onToggle,
   onRename,
   onDelete,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  const menuBtnRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [menuOpen]);
   const meta =
     STARTER_META[collection.starterKey] ||
     STARTER_META[collection.templateType] ||
@@ -37,11 +47,7 @@ export default function CollectionRow({
   const targetUrl = `/library/c/${collection._id}`;
 
   const handleCardClick = () => {
-    if (selectMode) {
-      onToggle();
-    } else {
-      navigate(targetUrl);
-    }
+    navigate(targetUrl);
   };
 
   return (
@@ -56,9 +62,7 @@ export default function CollectionRow({
         }
       }}
       className={`bg-white rounded-xl border p-5 flex flex-col justify-between transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
-        selectMode && checked
-          ? 'border-slate-900 ring-1 ring-slate-900'
-          : isEmpty
+        isEmpty
           ? 'border-dashed border-slate-300 hover:border-slate-400'
           : 'border-slate-200 hover:border-slate-300'
       }`}
@@ -66,16 +70,6 @@ export default function CollectionRow({
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 text-slate-900 font-semibold min-w-0">
-            {selectMode && (
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={onToggle}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`Select ${collection.name}`}
-                className="rounded border-slate-300 cursor-pointer shrink-0"
-              />
-            )}
             <div
               className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${meta.bg}`}
             >
@@ -84,23 +78,35 @@ export default function CollectionRow({
             <span className="truncate">{collection.name}</span>
           </div>
 
-          {!selectMode && (
-            <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+          {!collection.isStarter && (
+            <div ref={menuRef} className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
               <button
+                ref={menuBtnRef}
                 type="button"
-                aria-label="More actions"
+                aria-label={`More actions for ${collection.name}`}
                 title="More actions"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((o) => !o)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setMenuOpen(false);
+                  if (e.key === 'Escape') {
+                    setMenuOpen(false);
+                    menuBtnRef.current?.focus();
+                  }
                 }}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>
               {menuOpen && (
                 <div
+                  role="menu"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setMenuOpen(false);
+                      menuBtnRef.current?.focus();
+                    }
+                  }}
                   role="menu"
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') setMenuOpen(false);
@@ -147,9 +153,8 @@ export default function CollectionRow({
             </Link>
           </div>
         ) : (
-          <div className="mt-3 space-y-1">
+          <div className="mt-3">
             <p className="text-xs text-slate-600">{countText}</p>
-            <p className="text-xs text-slate-400">{usedText}</p>
           </div>
         )}
       </div>

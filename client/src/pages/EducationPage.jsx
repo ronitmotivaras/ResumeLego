@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { educationApi } from '../api/libraryApi';
 import { formatMonth } from '../utils/formatMonth';
@@ -8,7 +8,7 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
-import Modal from '../components/Modal';
+import CenteredDialog from '../components/CenteredDialog';
 import DateField from '../components/DateField';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
@@ -113,12 +113,41 @@ export default function EducationPage() {
     }
   };
 
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [orderedIds, setOrderedIds] = useState([]);
+
+  const orderedItems = orderedIds.length
+    ? orderedIds
+        .map((id) => sortedItems.find((i) => i._id === id))
+        .filter(Boolean)
+        .concat(sortedItems.filter((i) => !orderedIds.includes(i._id)))
+    : sortedItems;
+
+  const handleDrop = (targetId) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const ids = orderedItems.map((i) => i._id);
+    const fromIdx = ids.indexOf(draggedId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...ids];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setOrderedIds(next);
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
   return (
     <PageContainer>
       <PageHeader
         backLink={{ to: '/library', label: 'Back to library' }}
         title="Education"
-        subtitle="Your degrees, universities, and certifications."
+        subtitle="Your degrees and schools."
         actions={
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4" />
@@ -135,16 +164,35 @@ export default function EducationPage() {
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          {sortedItems.map((item) => (
+          {orderedItems.map((item) => (
             <div
               key={item._id}
-              className="bg-white rounded-xl border border-slate-200 p-5 flex items-start justify-between gap-4"
+              draggable
+              onDragStart={() => setDraggedId(item._id)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOverId !== item._id) setDragOverId(item._id);
+              }}
+              onDrop={() => handleDrop(item._id)}
+              onDragEnd={() => {
+                setDraggedId(null);
+                setDragOverId(null);
+              }}
+              className={`bg-white rounded-xl border p-5 flex items-start justify-between gap-4 transition-all cursor-grab active:cursor-grabbing ${
+                draggedId === item._id
+                  ? 'opacity-50 border-slate-300'
+                  : dragOverId === item._id
+                  ? 'border-slate-900 ring-1 ring-slate-900'
+                  : 'border-slate-200'
+              }`}
             >
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  {item.degree}
-                  {item.field ? ` in ${item.field}` : ''}
-                </h2>
+              <div className="flex items-start gap-2">
+                <GripVertical className="h-4 w-4 text-slate-400 shrink-0 mt-1" />
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    {item.degree}
+                    {item.field ? ` in ${item.field}` : ''}
+                  </h2>
                 <p className="text-sm text-slate-700 mt-0.5">{item.institution}</p>
                 <p className="text-xs text-slate-500 mt-1">
                   {[
@@ -156,6 +204,7 @@ export default function EducationPage() {
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
+                </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -178,12 +227,26 @@ export default function EducationPage() {
         </div>
       )}
 
-      <Modal
-        isOpen={isOpen}
+      <CenteredDialog
+        open={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit education' : 'Add education'}
+        title={editing ? 'Edit education' : 'New education'}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="education-form"
+              disabled={createMutation.isPending || updateMutation.isPending}
+            >
+              {editing ? 'Save changes' : 'Add education'}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="education-form" onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Institution"
             required
@@ -222,19 +285,8 @@ export default function EducationPage() {
             onChange={handleChange('grade')}
             placeholder="Enter grade or GPA"
           />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={closeModal}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={createMutation.isPending || updateMutation.isPending}
-            >
-              {editing ? 'Save changes' : 'Add education'}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </CenteredDialog>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}

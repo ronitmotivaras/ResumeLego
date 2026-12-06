@@ -155,54 +155,43 @@ export const createCollection = asyncHandler(async (req, res) => {
 });
 
 export const updateCollection = asyncHandler(async (req, res) => {
+  const existing = await Collection.findOne({
+    _id: req.params.id,
+    userId: req.user._id,
+  });
+  if (!existing) {
+    return res.status(404).json({ message: 'Collection not found' });
+  }
+  if (existing.isStarter) {
+    return res.status(403).json({ message: 'Default collections cannot be renamed or deleted.' });
+  }
+
   const { name } = req.body;
   const nameErr = await ensureUniqueName(req.user._id, name, req.params.id);
   if (nameErr) {
     return res.status(400).json({ message: nameErr, errors: { name: nameErr } });
   }
 
-  const col = await Collection.findOneAndUpdate(
-    { _id: req.params.id, userId: req.user._id },
-    { $set: { name } },
-    { new: true, runValidators: true }
-  );
-  if (!col) {
-    return res.status(404).json({ message: 'Collection not found' });
-  }
-
-  res.json(col);
+  existing.name = name;
+  await existing.save();
+  res.json(existing);
 });
 
 export const deleteCollection = asyncHandler(async (req, res) => {
-  const col = await Collection.findOneAndDelete({
+  const col = await Collection.findOne({
     _id: req.params.id,
     userId: req.user._id,
   });
   if (!col) {
     return res.status(404).json({ message: 'Collection not found' });
   }
+  if (col.isStarter) {
+    return res.status(403).json({ message: 'Default collections cannot be renamed or deleted.' });
+  }
 
+  await Collection.deleteOne({ _id: col._id, userId: req.user._id });
   await deleteCollectionData(req.user._id, col);
   res.json({ message: 'Collection deleted' });
-});
-
-export const bulkDeleteCollections = asyncHandler(async (req, res) => {
-  const { ids } = req.body;
-  if (!Array.isArray(ids) || ids.length === 0) {
-    return res.status(400).json({ message: 'Collection ids are required' });
-  }
-
-  const cols = await Collection.find({
-    _id: { $in: ids },
-    userId: req.user._id,
-  });
-
-  for (const col of cols) {
-    await Collection.deleteOne({ _id: col._id, userId: req.user._id });
-    await deleteCollectionData(req.user._id, col);
-  }
-
-  res.json({ message: `Deleted ${cols.length} collection(s)` });
 });
 
 export const getCollectionItems = asyncHandler(async (req, res) => {

@@ -203,7 +203,7 @@ export default function ItemForm({
               )}
             </div>
 
-            {field.type === 'text' && (field.name === 'startDate' || field.name === 'endDate') && (
+            {field.type === 'text' && (field.name === 'startDate' || field.name === 'endDate' || field.name === 'date') && (
               <DateField
                 value={val || ''}
                 onChange={(nextVal) => handleChange(field.name, nextVal)}
@@ -211,7 +211,7 @@ export default function ItemForm({
               />
             )}
 
-            {field.type === 'text' && field.name !== 'startDate' && field.name !== 'endDate' && (
+            {field.type === 'text' && field.name !== 'startDate' && field.name !== 'endDate' && field.name !== 'date' && (
               <input
                 id={inputId}
                 type="text"

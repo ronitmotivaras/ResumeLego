@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Copy, Trash2, Pencil, FileText, List, LayoutGrid, Search, MoreHorizontal, X, ExternalLink } from 'lucide-react';
+import { Plus, Copy, Trash2, Pencil, FileText, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { resumeApi } from '../api/resumeApi';
 import { formatLastEdited, formatFullDateTime } from '../utils/formatLastEdited';
@@ -9,7 +9,6 @@ import DataTable from '../components/DataTable';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
-import SegmentedControl from '../components/SegmentedControl';
 import { formatCount } from '../constants/starterCollections';
 import { useSelectMode } from '../utils/useSelectMode';
 import Input from '../components/Input';
@@ -45,27 +44,8 @@ export default function DashboardPage() {
   } = useSelectMode();
   const [confirmBulkTrash, setConfirmBulkTrash] = useState(false);
   const [isBulkTrashing, setIsBulkTrashing] = useState(false);
-  const [viewMode, setViewMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem('resumelego.resumesView');
-      return saved === 'list' || saved === 'grid' ? saved : 'grid';
-    } catch {
-      return 'grid';
-    }
-  });
-  const [sortBy, setSortBy] = useState('updatedAt');
-  const [menuId, setMenuId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [, setTick] = useState(0);
-
-  const changeViewMode = (mode) => {
-    setViewMode(mode);
-    try {
-      localStorage.setItem('resumelego.resumesView', mode);
-    } catch {
-      // ignore storage errors
-    }
-  };
 
   useEffect(() => {
     const interval = setInterval(() => setTick((t) => t + 1), 60000);
@@ -208,15 +188,7 @@ export default function DashboardPage() {
     .filter((r) =>
       r.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
     )
-    .sort((a, b) => {
-      if (sortBy === 'title') {
-        return (a.title || '').localeCompare(b.title || '');
-      }
-      if (sortBy === 'createdAt') {
-        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-      }
-      return new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0);
-    });
+    .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
 
   const allFilteredIds = filteredResumes.map((r) => r._id);
 
@@ -415,24 +387,6 @@ export default function DashboardPage() {
                 </button>
               )}
             </div>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              aria-label="Sort resumes"
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            >
-              <option value="updatedAt">Last modified</option>
-              <option value="title">Name</option>
-              <option value="createdAt">Date created</option>
-            </select>
-            <SegmentedControl
-              value={viewMode}
-              onChange={changeViewMode}
-              options={[
-                { value: 'list', label: 'List', icon: List },
-                { value: 'grid', label: 'Grid', icon: LayoutGrid },
-              ]}
-            />
           </div>
           <span className="text-xs text-slate-500">
             {searchQuery.trim()
@@ -498,7 +452,7 @@ export default function DashboardPage() {
             Clear search
           </button>
         </div>
-      ) : viewMode === 'list' ? (
+      ) : (
         <div className="mt-4">
           <DataTable
             data={filteredResumes}
@@ -506,180 +460,6 @@ export default function DashboardPage() {
             emptyText="No resumes match your search"
           />
         </div>
-      ) : (
-        <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
-          {filteredResumes.map((r) => {
-            const isSelected = selectedIds.includes(r._id);
-            const accent = r.design?.accentColor || '#0f172a';
-            const centered = r.design?.headerAlignment === 'center';
-            const menuOpen = menuId === r._id;
-            return (
-              <li
-                key={r._id}
-                onClick={selectMode ? () => toggleSelect(r._id) : undefined}
-                className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-colors ${
-                  selectMode ? 'cursor-pointer' : ''
-                } ${
-                  selectMode && isSelected
-                    ? 'border-slate-900 ring-1 ring-slate-900'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div>
-                  <div className="relative aspect-[3/4] bg-slate-50 border border-slate-200 rounded-lg p-3 overflow-hidden select-none">
-                    {selectMode && (
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleSelect(r._id)}
-                        onClick={(e) => e.stopPropagation()}
-                        aria-label={`Select ${r.title}`}
-                        className="absolute top-2 left-2 z-10 rounded border-slate-300 cursor-pointer"
-                      />
-                    )}
-                    <div className="bg-white h-full w-full rounded border border-slate-100 p-2.5 flex flex-col gap-2 shadow-2xs">
-                      <div className={`flex flex-col gap-1 ${centered ? 'items-center' : 'items-start'}`}>
-                        <div className="h-2 w-2/3 rounded-sm bg-slate-800" />
-                        <div className="h-1 w-1/2 rounded-sm bg-slate-300" />
-                      </div>
-                      <div className="space-y-1.5 mt-1">
-                        <div className="h-1 w-1/3 rounded-sm" style={{ backgroundColor: accent }} />
-                        <div className="h-1 w-full rounded-sm bg-slate-200" />
-                        <div className="h-1 w-5/6 rounded-sm bg-slate-200" />
-                      </div>
-                      <div className="space-y-1.5 mt-1">
-                        <div className="h-1 w-2/5 rounded-sm" style={{ backgroundColor: accent }} />
-                        <div className="h-1 w-full rounded-sm bg-slate-200" />
-                        <div className="h-1 w-4/5 rounded-sm bg-slate-200" />
-                      </div>
-                      <div className="space-y-1.5 mt-1">
-                        <div className="h-1 w-1/4 rounded-sm" style={{ backgroundColor: accent }} />
-                        <div className="h-1 w-3/4 rounded-sm bg-slate-200" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3">
-                    {selectMode ? (
-                      <p
-                        title={r.title}
-                        className="text-sm font-medium text-slate-900 line-clamp-2"
-                      >
-                        {r.title}
-                      </p>
-                    ) : (
-                      <Link
-                        to={`/resumes/${r._id}`}
-                        title={r.title}
-                        className="text-sm font-medium text-slate-900 line-clamp-2 hover:underline focus:outline-none focus:ring-2 focus:ring-slate-900 rounded"
-                      >
-                        {r.title}
-                      </Link>
-                    )}
-                    <p
-                      className="mt-1 text-xs text-slate-500"
-                      title={formatFullDateTime(r.updatedAt)}
-                    >
-                      {formatLastEdited(
-                        r.updatedAt,
-                        r.updatedAt &&
-                          r.createdAt &&
-                          new Date(r.updatedAt).getTime() -
-                            new Date(r.createdAt).getTime() >
-                            1000
-                          ? 'Edited'
-                          : 'Created'
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-1.5 relative">
-                  <Link
-                    to={`/resumes/${r._id}`}
-                    onClick={(e) => selectMode && e.preventDefault()}
-                    className="flex-1 inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-slate-400 bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 text-xs px-2.5 py-1.5"
-                  >
-                    Open editor
-                  </Link>
-                  {!selectMode && (
-                    <div className="relative">
-                      <button
-                        type="button"
-                        aria-label="More actions"
-                        title="More actions"
-                        aria-expanded={menuOpen}
-                        onClick={() => setMenuId(menuOpen ? null : r._id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') setMenuId(null);
-                        }}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 cursor-pointer"
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </button>
-                      {menuOpen && (
-                        <div
-                          role="menu"
-                          onKeyDown={(e) => {
-                            if (e.key === 'Escape') setMenuId(null);
-                          }}
-                          className="absolute right-0 bottom-full mb-1 z-20 w-40 rounded-lg bg-white border border-slate-200 shadow-lg py-1"
-                        >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenuId(null);
-                              setRenaming(r);
-                              setRenameTitle(r.title);
-                            }}
-                            className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
-                          >
-                            Rename
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenuId(null);
-                              openCopyModal(r);
-                            }}
-                            className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
-                          >
-                            Duplicate
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenuId(null);
-                              setTrashTarget(r);
-                            }}
-                            className="w-full text-left px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 cursor-pointer"
-                          >
-                            Move to trash
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-          {!selectMode && (
-            <li>
-              <button
-                type="button"
-                onClick={() => setIsCreateOpen(true)}
-                className="w-full h-full min-h-[260px] rounded-xl border-2 border-dashed border-slate-200 hover:border-slate-400 hover:bg-slate-50/50 flex flex-col items-center justify-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                <Plus className="h-5 w-5" />
-                New resume
-              </button>
-            </li>
-          )}
-        </ul>
       )}
 
       <Modal

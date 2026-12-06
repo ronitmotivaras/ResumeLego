@@ -11,7 +11,6 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
-import { useSelectMode } from '../utils/useSelectMode';
 
 export default function LibraryPage() {
   const navigate = useNavigate();
@@ -31,14 +30,6 @@ export default function LibraryPage() {
   const collections = data?.collections || [];
 
   const [search, setSearch] = useState('');
-  const {
-    selectMode,
-    selectedIds,
-    enterSelectMode,
-    exitSelectMode,
-    toggleSelect,
-    toggleSelectAll,
-  } = useSelectMode();
   const [menuId, setMenuId] = useState(null);
 
   const [isNewOpen, setIsNewOpen] = useState(false);
@@ -54,8 +45,11 @@ export default function LibraryPage() {
   const [deleteTargets, setDeleteTargets] = useState(null);
   const [confirmText, setConfirmText] = useState('');
 
-  const filtered = collections.filter((c) =>
-    c.name.toLowerCase().includes(search.trim().toLowerCase())
+  const filtered = collections.filter(
+    (c) =>
+      c.templateType !== 'summary' &&
+      c.starterKey !== 'summary' &&
+      c.name.toLowerCase().includes(search.trim().toLowerCase())
   );
 
   const allFilteredIds = filtered.map((c) => c._id);
@@ -103,20 +97,21 @@ export default function LibraryPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (targets) => {
-      if (targets.length === 1) {
-        return collectionsApi.remove(targets[0]._id);
-      }
-      return collectionsApi.bulkRemove(targets.map((t) => t._id));
-    },
+    mutationFn: async (targets) => collectionsApi.remove(targets[0]._id),
     onSuccess: () => {
       invalidateAll();
       setDeleteTargets(null);
       setConfirmText('');
-      exitSelectMode();
       toast.success('Collection deleted');
     },
-    onError: (err) => toast.error(err.response?.data?.message || 'Failed to delete'),
+    onError: (err) => {
+      if (err.response?.status === 403) {
+        invalidateAll();
+        setDeleteTargets(null);
+        setConfirmText('');
+      }
+      toast.error(err.response?.data?.message || 'Failed to delete');
+    },
   });
 
   const openDelete = (targets) => {
@@ -141,48 +136,18 @@ export default function LibraryPage() {
         title="Library"
         subtitle="Save your career blocks once and reuse them in any resume."
         actions={
-          selectMode ? (
-            <>
-              <span className="text-sm text-slate-600" aria-live="polite">
-                {selectedIds.length} selected
-              </span>
-              <Button variant="secondary" size="sm" onClick={exitSelectMode}>
-                Cancel
-              </Button>
-              <Button
-                variant="dangerOutline"
-                size="sm"
-                disabled={selectedIds.length === 0}
-                onClick={() =>
-                  openDelete(
-                    collections.filter((c) => selectedIds.includes(c._id))
-                  )
-                }
-              >
-                Delete ({selectedIds.length})
-              </Button>
-            </>
-          ) : (
-            <>
-              {collections.length > 0 && (
-                <Button variant="secondary" size="sm" onClick={enterSelectMode}>
-                  Select
-                </Button>
-              )}
-              <Button
-                onClick={() => {
-                  setNewTab(missingStarters.length > 0 ? 'starter' : 'custom');
-                  setNewName('');
-                  setNewStyle('entries');
-                  setNewError('');
-                  setIsNewOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                New collection
-              </Button>
-            </>
-          )
+          <Button
+            onClick={() => {
+              setNewTab(missingStarters.length > 0 ? 'starter' : 'custom');
+              setNewName('');
+              setNewStyle('entries');
+              setNewError('');
+              setIsNewOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            New collection
+          </Button>
         }
       />
 
@@ -200,36 +165,6 @@ export default function LibraryPage() {
               <div className="text-sm font-semibold text-slate-900">
                 Personal details
               </div>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {personal.missing && personal.missing.length === 0
-                  ? 'All details filled'
-                  : `${personal.filled} of ${personal.total} details filled${
-                      personal.missing && personal.missing.length > 0
-                        ? ` · Missing: ${personal.missing.slice(0, 2).join(', ')}${
-                            personal.missing.length > 2
-                              ? ` +${personal.missing.length - 2}`
-                              : ''
-                          }`
-                        : ''
-                    }`}
-              </p>
-              <div
-                role="progressbar"
-                aria-valuenow={personal.filled}
-                aria-valuemin={0}
-                aria-valuemax={personal.total}
-                aria-label="Personal details completion"
-                className="mt-2 h-1.5 w-full max-w-xs bg-slate-100 rounded-full overflow-hidden"
-              >
-                <div
-                  className="h-full bg-slate-900 rounded-full transition-all"
-                  style={{
-                    width: `${Math.round(
-                      ((personal.filled || 0) / (personal.total || 7)) * 100
-                    )}%`,
-                  }}
-                />
-              </div>
             </div>
           </div>
           <span className="inline-flex items-center justify-center font-medium rounded-lg bg-white text-slate-700 border border-slate-300 text-xs px-2.5 py-1.5 shrink-0">
@@ -242,24 +177,6 @@ export default function LibraryPage() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {selectMode && filtered.length > 0 && (
-              <input
-                type="checkbox"
-                checked={
-                  filtered.length > 0 && selectedIds.length === filtered.length
-                }
-                ref={(el) => {
-                  if (el) {
-                    el.indeterminate =
-                      selectedIds.length > 0 &&
-                      selectedIds.length < filtered.length;
-                  }
-                }}
-                onChange={() => toggleSelectAll(allFilteredIds)}
-                className="rounded border-slate-300 cursor-pointer"
-                aria-label="Select all collections"
-              />
-            )}
             <h2 className="text-sm font-semibold text-slate-900">
               Your collections
             </h2>
@@ -303,9 +220,6 @@ export default function LibraryPage() {
               <CollectionRow
                 key={col._id}
                 collection={col}
-                selectMode={selectMode}
-                checked={selectedIds.includes(col._id)}
-                onToggle={() => toggleSelect(col._id)}
                 menuOpen={menuId === col._id}
                 onToggleMenu={() =>
                   setMenuId((p) => (p === col._id ? null : col._id))

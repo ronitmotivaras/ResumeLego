@@ -86,7 +86,7 @@ export default function Layout() {
           />
         )}
 
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto" style={{ scrollbarGutter: 'stable' }}>
           <Outlet />
         </main>
       </div>

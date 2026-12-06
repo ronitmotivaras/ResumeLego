@@ -84,10 +84,6 @@ export default function PersonalDetailsForm({
     mutation.mutate(form);
   };
 
-  if (isLoading) {
-    return <div className="text-sm text-slate-500">Loading personal details...</div>;
-  }
-
   const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
   const formRef = useRef(null);
   const blocker = useBlocker(isDirty && !onCancel);
@@ -115,6 +111,10 @@ export default function PersonalDetailsForm({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isDirty, mutation.isPending]);
 
+  if (isLoading) {
+    return <div className="text-sm text-slate-500">Loading personal details...</div>;
+  }
+
   return (
     <>
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
@@ -125,18 +125,6 @@ export default function PersonalDetailsForm({
           onChange={handleChange('fullName')}
           placeholder="Enter full name"
         />
-        <div>
-          <Input
-            label="Headline (optional)"
-            value={form.headline}
-            onChange={handleChange('headline')}
-            placeholder="Enter headline"
-            maxLength={100}
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            A short line under your name, for example your job title. Leave it empty if you do not want one.
-          </p>
-        </div>
         <Input
           label="Phone"
           value={form.phone}

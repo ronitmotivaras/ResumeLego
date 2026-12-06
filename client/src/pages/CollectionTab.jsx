@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { collectionsApi } from '../api/libraryApi';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
@@ -9,7 +9,7 @@ import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
 import Input from '../components/Input';
-import Modal from '../components/Modal';
+import CenteredDialog from '../components/CenteredDialog';
 import DateField from '../components/DateField';
 import ConfirmDialog from '../components/ConfirmDialog';
 import SkillGroupsPage from './SkillGroupsPage';
@@ -54,6 +54,9 @@ export default function CollectionTab() {
   const [entriesForm, setEntriesForm] = useState(emptyEntries);
   const [simpleForm, setSimpleForm] = useState(emptySimple);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [orderedIds, setOrderedIds] = useState([]);
 
   const createMutation = useMutation({
     mutationFn: (data) => collectionsApi.createItem(collection._id, data),
@@ -89,7 +92,33 @@ export default function CollectionTab() {
   });
 
   if (!collection) {
-    return (
+  
+  const orderedItems = orderedIds.length
+    ? orderedIds
+        .map((id) => items.find((i) => i._id === id))
+        .filter(Boolean)
+        .concat(items.filter((i) => !orderedIds.includes(i._id)))
+    : items;
+
+  const handleDrop = (targetId) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const ids = orderedItems.map((i) => i._id);
+    const fromIdx = ids.indexOf(draggedId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...ids];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setOrderedIds(next);
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
+  return (
       <div className="text-sm text-slate-500">Collection not found.</div>
     );
   }
@@ -154,16 +183,51 @@ export default function CollectionTab() {
     }
   };
 
+
+  const orderedItems = orderedIds.length
+    ? orderedIds
+        .map((id) => items.find((i) => i._id === id))
+        .filter(Boolean)
+        .concat(items.filter((i) => !orderedIds.includes(i._id)))
+    : items;
+
+  const handleDrop = (targetId) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const ids = orderedItems.map((i) => i._id);
+    const fromIdx = ids.indexOf(draggedId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...ids];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setOrderedIds(next);
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
+  const isCert = collection.starterKey === 'certifications';
+  const isAch = collection.starterKey === 'achievements';
+  const singularLabel = isCert ? 'certification' : isAch ? 'achievement' : isSimple ? 'item' : 'entry';
+  const pageSubtitle = isCert
+    ? 'Courses and licenses you completed.'
+    : isAch
+    ? 'Awards and highlights you want to show.'
+    : 'Items you can add to any resume.';
+
   return (
     <PageContainer>
       <PageHeader
         backLink={{ to: '/library', label: 'Back to library' }}
         title={collection.name}
-        subtitle={`${isSimple ? 'Simple list' : 'Entries'} collection`}
+        subtitle={pageSubtitle}
         actions={
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4" />
-            Add item
+            Add {singularLabel}
           </Button>
         }
       />
@@ -176,12 +240,31 @@ export default function CollectionTab() {
         </div>
       ) : (
         <div className="mt-6 space-y-3">
-          {items.map((item) => (
+          {orderedItems.map((item) => (
             <div
               key={item._id}
-              className="bg-white rounded-xl border border-slate-200 p-4 flex items-start justify-between gap-4"
+              draggable
+              onDragStart={() => setDraggedId(item._id)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOverId !== item._id) setDragOverId(item._id);
+              }}
+              onDrop={() => handleDrop(item._id)}
+              onDragEnd={() => {
+                setDraggedId(null);
+                setDragOverId(null);
+              }}
+              className={`bg-white rounded-xl border p-4 flex items-start justify-between gap-4 transition-all cursor-grab active:cursor-grabbing ${
+                draggedId === item._id
+                  ? 'opacity-50 border-slate-300'
+                  : dragOverId === item._id
+                  ? 'border-slate-900 ring-1 ring-slate-900'
+                  : 'border-slate-200'
+              }`}
             >
-              <div>
+              <div className="flex items-start gap-2">
+                <GripVertical className="h-4 w-4 text-slate-400 shrink-0 mt-1" />
+                <div>
                 {isSimple ? (
                   <>
                     <div className="text-sm font-medium text-slate-900">
@@ -212,6 +295,7 @@ export default function CollectionTab() {
                   </>
                 )}
               </div>
+              </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
@@ -233,12 +317,26 @@ export default function CollectionTab() {
         </div>
       )}
 
-      <Modal
-        isOpen={isOpen}
+      <CenteredDialog
+        open={isOpen}
         onClose={closeModal}
-        title={editing ? `Edit ${collection.name} Item` : `Add ${collection.name} Item`}
+        title={editing ? `Edit ${singularLabel}` : `New ${singularLabel}`}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="collection-item-form"
+              disabled={createMutation.isPending || updateMutation.isPending}
+            >
+              {editing ? 'Save changes' : `Add ${singularLabel}`}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="collection-item-form" onSubmit={handleSubmit} className="space-y-4">
           {isSimple ? (
             <>
               <Input
@@ -250,13 +348,12 @@ export default function CollectionTab() {
                 }
                 placeholder="Enter item"
               />
-              <Input
-                label="Date (optional)"
+              <DateField
+                label="Date"
                 value={simpleForm.date}
-                onChange={(e) =>
-                  setSimpleForm((p) => ({ ...p, date: e.target.value }))
+                onChange={(val) =>
+                  setSimpleForm((p) => ({ ...p, date: val }))
                 }
-                placeholder="Enter date"
               />
             </>
           ) : (
@@ -317,19 +414,8 @@ export default function CollectionTab() {
               </div>
             </>
           )}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={closeModal}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={createMutation.isPending || updateMutation.isPending}
-            >
-              {editing ? 'Save Changes' : 'Add Item'}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </CenteredDialog>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}

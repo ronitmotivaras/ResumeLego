@@ -44,6 +44,13 @@ export default function ResumeEditorPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isEditingZoom, setIsEditingZoom] = useState(false);
   const [zoomDraft, setZoomDraft] = useState('');
+  const [zoomSensitivity, setZoomSensitivity] = useState(() => {
+    try {
+      return localStorage.getItem('zoomSensitivity') || 'medium';
+    } catch {
+      return 'medium';
+    }
+  });
   const zoomHoldRef = useRef(null);
   const previewScrollRef = useRef(null);
   const saveAndLeaveRef = useRef(null);
@@ -367,7 +374,7 @@ export default function ResumeEditorPage() {
         </section>
         )}
 
-        <main ref={previewScrollRef} className="flex-1 min-w-0 overflow-auto bg-slate-200/70 relative">
+        <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-slate-200/70 relative">
           {focusMode && (
             <button
               type="button"
@@ -379,8 +386,8 @@ export default function ResumeEditorPage() {
             </button>
           )}
 
-          {/* Sticky Status Bar above Preview */}
-          <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
+          {/* Fixed Toolbar above Preview ScrollArea */}
+          <div className="shrink-0 z-20 bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 text-xs min-w-0">
               {saveMutation.isPending ? (
                 <span className="inline-flex items-center gap-1.5 text-slate-500">
@@ -535,19 +542,50 @@ export default function ResumeEditorPage() {
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
+                <input
+                  type="range"
+                  min={25}
+                  max={300}
+                  step={1}
+                  value={displayZoom}
+                  onChange={(e) => setZoom(Number(e.target.value))}
+                  aria-label="Zoom slider"
+                  title={`Zoom: ${displayZoom}%`}
+                  className="hidden lg:block w-16 accent-slate-800 cursor-pointer"
+                />
                 <select
                   aria-label="Zoom fit mode"
-                  value={fitMode === 'manual' && zoom === 100 ? '100' : fitMode}
+                  value={fitMode === 'manual' ? (zoom === 100 ? '100' : 'custom') : fitMode}
                   onChange={(e) => {
                     const val = e.target.value;
                     if (val === '100') setZoom(100);
-                    else setFitMode(val);
+                    else if (val !== 'custom') setFitMode(val);
                   }}
                   className="ml-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
                 >
                   <option value="width">Fit width</option>
                   <option value="page">Fit page</option>
                   <option value="100">100%</option>
+                  {fitMode === 'manual' && zoom !== 100 && <option value="custom">Custom</option>}
+                </select>
+                <select
+                  aria-label="Zoom sensitivity"
+                  title="Zoom sensitivity"
+                  value={zoomSensitivity}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setZoomSensitivity(val);
+                    try {
+                      localStorage.setItem('zoomSensitivity', val);
+                    } catch {
+                      // ignore storage errors
+                    }
+                  }}
+                  className="hidden xl:block rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-medium text-slate-600 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer"
+                >
+                  <option value="low">Sens: Low</option>
+                  <option value="medium">Sens: Med</option>
+                  <option value="high">Sens: High</option>
                 </select>
               </div>
 
@@ -580,11 +618,12 @@ export default function ResumeEditorPage() {
             </div>
           </div>
 
-          <div className="p-6 min-w-0 overflow-x-auto">
+          <div ref={previewScrollRef} className="flex-1 min-h-0 overflow-auto p-6">
             <ResumePreview
               libraries={data?.libraries}
               onPageCountChange={setPageCount}
               scrollContainerRef={previewScrollRef}
+              zoomSensitivity={zoomSensitivity}
             />
           </div>
         </main>

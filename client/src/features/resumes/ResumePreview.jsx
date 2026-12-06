@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useZoomToCursor } from '../../hooks/useZoomToCursor';
 import { FileText } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
@@ -82,153 +83,43 @@ function fontCss(f, wholeFont = 'Inter', accent = '#1e293b', fallbackColor = und
   return style;
 }
 
-export default function ResumePreview({ libraries, onPageCountChange, scrollContainerRef }) {
+export default function ResumePreview({ libraries, onPageCountChange, scrollContainerRef, zoomSensitivity = 'medium' }) {
   const { resume, selectSection, addSection } = useEditorStore();
   const { zoom, fitMode, zoomBy, openSection, setComputedScale, setZoom, showMarginGuides, setPageCount, hoveredTextStyle } = useEditorUIStore();
   const containerRef = useRef(null);
   const holderRef = useRef(null);
+  const transformRef = useRef(null);
   const pageRef = useRef(null);
-  const [scale, setScale] = useState(1);
   const [localPageCount, setLocalPageCount] = useState(1);
-  const lastSizeRef = useRef({ w: 0, h: 0, mode: null, z: null });
-  const scaleRef = useRef(1);
-  scaleRef.current = scale;
-  const pointerAnchorRef = useRef(null);
-  const pendingAnchorRef = useRef(null);
-
-  const captureAnchor = useCallback((anchor) => {
-    const scrollEl = scrollContainerRef?.current;
-    const holderEl = holderRef.current;
-    if (!scrollEl || !holderEl) return null;
-    const scrollRect = scrollEl.getBoundingClientRect();
-    const holderRect = holderEl.getBoundingClientRect();
-    const holderLeft = holderRect.left - scrollRect.left + scrollEl.scrollLeft;
-    const holderTop = holderRect.top - scrollRect.top + scrollEl.scrollTop;
-    const oldScale = scaleRef.current || 1;
-    return {
-      contentX: (scrollEl.scrollLeft + anchor.x - holderLeft) / oldScale,
-      contentY: (scrollEl.scrollTop + anchor.y - holderTop) / oldScale,
-      anchorX: anchor.x,
-      anchorY: anchor.y,
-    };
-  }, [scrollContainerRef]);
+  const [debugEnabled, setDebugEnabled] = useState(false);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    let rafId = null;
-
-    const updateScale = (force = false) => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      const prev = lastSizeRef.current;
-      if (!force && prev.w === w && prev.h === h && prev.mode === fitMode && prev.z === zoom) {
-        return;
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        setDebugEnabled((v) => !v);
       }
-      const modeChangedToFit = prev.mode !== fitMode && fitMode !== 'manual';
-      lastSizeRef.current = { w, h, mode: fitMode, z: zoom };
-
-      let nextScale = 1;
-      if (fitMode === 'manual') {
-        nextScale = Math.max(0.25, Math.min(2.0, zoom / 100));
-        const scrollEl = scrollContainerRef?.current;
-        if (scrollEl) {
-          const anchor = pointerAnchorRef.current || {
-            x: scrollEl.clientWidth / 2,
-            y: scrollEl.clientHeight / 2,
-          };
-          pointerAnchorRef.current = null;
-          pendingAnchorRef.current = captureAnchor(anchor);
-        }
-      } else {
-        const availW = Math.max(240, w - 32);
-        const availH = Math.max(320, h - 32);
-        if (fitMode === 'page') {
-          nextScale = Math.max(0.25, Math.min(availW / A4_WIDTH_PX, availH / A4_HEIGHT_PX, 2.0));
-        } else {
-          nextScale = Math.max(0.25, Math.min(availW / A4_WIDTH_PX, 2.0));
-        }
-        if (modeChangedToFit) {
-          pendingAnchorRef.current = { type: 'top' };
-        }
-      }
-      setScale(nextScale);
-      setComputedScale(nextScale);
     };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-    updateScale(true);
-    const observer = new ResizeObserver(() => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => updateScale(false));
-    });
-    observer.observe(el);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      observer.disconnect();
-    };
-  }, [fitMode, zoom, setComputedScale, scrollContainerRef, captureAnchor]);
-
-  useLayoutEffect(() => {
-    const pending = pendingAnchorRef.current;
-    const scrollEl = scrollContainerRef?.current;
-    const holderEl = holderRef.current;
-    if (!pending || !scrollEl || !holderEl) return;
-    pendingAnchorRef.current = null;
-
-    if (pending.type === 'top') {
-      scrollEl.scrollTop = 0;
-      return;
-    }
-
-    const scrollRect = scrollEl.getBoundingClientRect();
-    const holderRect = holderEl.getBoundingClientRect();
-    const newHolderLeft = holderRect.left - scrollRect.left + scrollEl.scrollLeft;
-    const newHolderTop = holderRect.top - scrollRect.top + scrollEl.scrollTop;
-
-    scrollEl.scrollLeft = pending.contentX * scale + newHolderLeft - pending.anchorX;
-    scrollEl.scrollTop = pending.contentY * scale + newHolderTop - pending.anchorY;
-  }, [scale, scrollContainerRef]);
-
-  useEffect(() => {
-    const scrollEl = scrollContainerRef?.current;
-    if (!scrollEl) return;
-    let wheelRaf = null;
-    let lastEvent = null;
-
-    const onWheel = (e) => {
-      if (!e.ctrlKey) return;
-      e.preventDefault();
-      lastEvent = e;
-      if (wheelRaf) return;
-      wheelRaf = requestAnimationFrame(() => {
-        wheelRaf = null;
-        const ev = lastEvent;
-        if (!ev) return;
-        const rect = scrollEl.getBoundingClientRect();
-        const anchor = {
-          x: ev.clientX - rect.left,
-          y: ev.clientY - rect.top,
-        };
-        const oldScale = scaleRef.current || 1;
-        const oldPercent = Math.round(oldScale * 100);
-        let newPercent = Math.round(oldScale * Math.exp(-ev.deltaY * 0.002) * 100);
-        if (newPercent === oldPercent && ev.deltaY !== 0) {
-          newPercent = oldPercent + (ev.deltaY < 0 ? 1 : -1);
-        }
-        newPercent = Math.max(25, Math.min(200, newPercent));
-        if (newPercent !== oldPercent) {
-          pointerAnchorRef.current = anchor;
-          setZoom(newPercent);
-        }
-      });
-    };
-
-    scrollEl.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      scrollEl.removeEventListener('wheel', onWheel);
-      if (wheelRaf) cancelAnimationFrame(wheelRaf);
-    };
-  }, [scrollContainerRef, setZoom]);
+  const { scale, isSpacePressed, isPanning, handleDoubleClick, debugInfo } = useZoomToCursor({
+    containerRef,
+    contentRef: holderRef,
+    transformRef,
+    scrollContainerRef,
+    zoom,
+    fitMode,
+    setZoom,
+    setFitMode: useEditorUIStore.getState().setFitMode,
+    setComputedScale,
+    pageWidthPx: A4_WIDTH_PX,
+    pageHeightPx: A4_HEIGHT_PX,
+    pageCount: localPageCount,
+    sensitivity: zoomSensitivity,
+    debugEnabled,
+  });
 
   useEffect(() => {
     const el = pageRef.current;
@@ -244,20 +135,6 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
     observer.observe(el);
     return () => observer.disconnect();
   }, [onPageCountChange, setPageCount, resume]);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const onWheel = (e) => {
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        if (e.deltaY < 0) zoomBy(5);
-        else if (e.deltaY > 0) zoomBy(-5);
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [zoomBy]);
 
   const handleSelectFromPreview = (secId) => {
     selectSection(secId);
@@ -324,7 +201,30 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
   };
 
   return (
-    <div ref={containerRef} className="w-full">
+    <div
+      ref={containerRef}
+      onDoubleClick={handleDoubleClick}
+      className={`w-full relative ${isPanning ? 'cursor-grabbing select-none' : isSpacePressed ? 'cursor-grab select-none' : ''}`}
+    >
+      {debugEnabled && (
+        <div
+          data-export-ignore="true"
+          className="fixed bottom-4 right-4 z-50 rounded-lg bg-slate-900/90 text-slate-100 px-3 py-2 text-[11px] font-mono shadow-lg pointer-events-none space-y-0.5"
+        >
+          <div className="font-semibold text-emerald-300">Zoom Debug (Ctrl+Shift+Z)</div>
+          {debugInfo ? (
+            <>
+              <div>type: {debugInfo.inputType}</div>
+              <div>deltaY: {debugInfo.deltaY} (mode {debugInfo.deltaMode})</div>
+              <div>ctrlKey: {String(debugInfo.ctrlKey)} | realCtrl: {String(debugInfo.realCtrl)}</div>
+              <div>factor: {debugInfo.factor}</div>
+              <div>target: {debugInfo.targetZoom} | current: {debugInfo.currentZoom}</div>
+            </>
+          ) : (
+            <div>Waiting for Ctrl+wheel / pinch...</div>
+          )}
+        </div>
+      )}
       <div
         ref={holderRef}
         style={{
@@ -335,6 +235,7 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
         }}
       >
         <div
+          ref={transformRef}
           style={{
             transform: `scale(${scale})`,
             transformOrigin: 'top left',

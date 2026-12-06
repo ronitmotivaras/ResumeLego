@@ -7,7 +7,8 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
-import Modal from '../components/Modal';
+import CenteredDialog from '../components/CenteredDialog';
+import DateField from '../components/DateField';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
@@ -196,7 +197,7 @@ export default function ProjectsPage() {
       <PageHeader
         backLink={{ to: '/library', label: 'Back to library' }}
         title="Projects"
-        subtitle="Store your projects once and pick which ones to include per resume."
+        subtitle="Save your projects once and pick which ones to include in each resume."
         actions={
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4" />
@@ -281,13 +282,26 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      <Modal
-        isOpen={isOpen}
+      <CenteredDialog
+        open={isOpen}
         onClose={closeModal}
-        title={editing ? 'Edit project' : 'Add project'}
-        maxWidth="max-w-2xl"
+        title={editing ? 'Edit project' : 'New project'}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="project-form"
+              disabled={createMutation.isPending || updateMutation.isPending}
+            >
+              {editing ? 'Save changes' : 'Add project'}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="project-form" onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Project Title"
             required
@@ -353,32 +367,34 @@ export default function ProjectsPage() {
               onChange={handleChange('liveLink')}
               placeholder="Enter live link"
             />
-            <Input
-              label="Start Month"
-              type="month"
+            <DateField
+              label="Start date"
               value={form.startDate}
-              onChange={handleChange('startDate')}
+              onChange={(val) => setForm((f) => ({ ...f, startDate: val }))}
             />
-            <Input
-              label="End Month"
-              type="month"
-              value={form.endDate}
-              onChange={handleChange('endDate')}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={closeModal}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={createMutation.isPending || updateMutation.isPending}
-            >
-              {editing ? 'Save changes' : 'Add project'}
-            </Button>
+            <div>
+              {form.endDate !== 'Present' && (
+                <DateField
+                  label="End date"
+                  value={form.endDate}
+                  onChange={(val) => setForm((f) => ({ ...f, endDate: val }))}
+                />
+              )}
+              <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.endDate === 'Present'}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, endDate: e.target.checked ? 'Present' : '' }))
+                  }
+                  className="rounded border-slate-300"
+                />
+                Ongoing
+              </label>
+            </div>
           </div>
         </form>
-      </Modal>
+      </CenteredDialog>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
