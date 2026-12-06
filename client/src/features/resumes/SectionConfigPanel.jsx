@@ -950,9 +950,10 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
             <p className="text-xs text-slate-500">
               You have no skill groups yet.
             </p>
-            <Link to="/library/skill-groups">
-              <Button size="sm">Create skill group</Button>
-            </Link>
+            <Button size="sm" onClick={() => setNewSkillGroupOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              New skill group
+            </Button>
           </div>
         ) : (
           <>
@@ -1225,28 +1226,6 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
               <Plus className="h-3.5 w-3.5" />
               New skill group for this resume
             </button>
-            <SkillGroupDialogForm
-              open={newSkillGroupOpen}
-              onClose={() => setNewSkillGroupOpen(false)}
-              onSubmit={({ name, skills }) => {
-                const id = `local_sg_${Date.now()}`;
-                const newItem = {
-                  _id: id,
-                  name,
-                  skillIds: skills.map((s, idx) => ({
-                    _id: `ls_${Date.now()}_${idx}`,
-                    name: s,
-                  })),
-                };
-                updateSectionConfig(section.id, {
-                  localItems: [...(cfg.localItems || []), newItem],
-                  skillGroupIds: [...selectedIds, id],
-                });
-                setNewSkillGroupOpen(false);
-              }}
-            />
-
-            {renderItemDrawer()}
 
             <div className="space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1288,6 +1267,27 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
             </div>
           </>
         )}
+        <SkillGroupDialogForm
+          open={newSkillGroupOpen}
+          onClose={() => setNewSkillGroupOpen(false)}
+          onSubmit={({ name, skills }) => {
+            const id = `local_sg_${Date.now()}`;
+            const newItem = {
+              _id: id,
+              name,
+              skillIds: skills.map((s, idx) => ({
+                _id: `ls_${Date.now()}_${idx}`,
+                name: s,
+              })),
+            };
+            updateSectionConfig(section.id, {
+              localItems: [...(cfg.localItems || []), newItem],
+              skillGroupIds: [...selectedIds, id],
+            });
+            setNewSkillGroupOpen(false);
+          }}
+        />
+        {renderItemDrawer()}
       </div>
     );
   }
@@ -1322,7 +1322,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
       ? 'simple'
       : 'entries';
 
-  const openCreateDrawer = (targetType = effectiveType, defaultSave = true, titleLabel = 'item') => {
+  function openCreateDrawer(targetType = effectiveType, defaultSave = true, titleLabel = 'item') {
     setItemDrawer({
       open: true,
       mode: 'create',
@@ -1510,6 +1510,12 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
       })
       .filter(Boolean);
 
+    const selectedIdSet = new Set(selectedIds);
+    const extraLocalItems = localItems
+      .filter((local) => !selectedIdSet.has(local._id))
+      .map((local) => ({ item: local, isLocal: true }));
+    const allSelectedItems = [...selectedItems, ...extraLocalItems];
+
     const unselectedLibItems = libItems.filter((i) => !selectedIds.includes(i._id));
 
     const formatProjMeta = (p) => {
@@ -1551,7 +1557,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
           {selectedItems.length > 0 && (
             <SortableList
               items={selectedItems.map((x) => x.item)}
-              getId={(item) => item._id}
+              getId={(item, index) => item._id || item.id || `edu-${index}`}
               onReorder={(next) =>
                 updateSectionConfig(section.id, { projectIds: next.map((item) => item._id) })
               }
@@ -1652,6 +1658,12 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
       })
       .filter(Boolean);
 
+    const selectedIdSet = new Set(selectedIds);
+    const extraLocalItems = localItems
+      .filter((local) => !selectedIdSet.has(local._id))
+      .map((local) => ({ item: local, isLocal: true }));
+    const allSelectedItems = [...selectedItems, ...extraLocalItems];
+
     const unselectedLibItems = libItems.filter((i) => !selectedIds.includes(i._id));
 
     const formatExpDates = (e) => {
@@ -1706,7 +1718,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
           {selectedItems.length > 0 && (
             <SortableList
               items={selectedItems.map((x) => x.item)}
-              getId={(item) => item._id}
+              getId={(item, index) => item._id || item.id || `edu-${index}`}
               onReorder={(next) =>
                 updateSectionConfig(section.id, {
                   experienceIds: next.map((item) => item._id),
@@ -1811,6 +1823,12 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
       })
       .filter(Boolean);
 
+    const selectedIdSet = new Set(selectedIds);
+    const extraLocalItems = localItems
+      .filter((local) => !selectedIdSet.has(local._id))
+      .map((local) => ({ item: local, isLocal: true }));
+    const allSelectedItems = [...selectedItems, ...extraLocalItems];
+
     const unselectedLibItems = libItems.filter((i) => !selectedIds.includes(i._id));
 
     const formatEduDates = (ed) => {
@@ -1833,7 +1851,11 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
 
     const removeEducation = (id) => {
       const prevIds = [...selectedIds];
-      updateSectionConfig(section.id, { educationIds: selectedIds.filter((x) => x !== id) });
+      const prevLocal = [...localItems];
+      updateSectionConfig(section.id, {
+        educationIds: selectedIds.filter((x) => x !== id),
+        localItems: localItems.filter((x) => x._id !== id),
+      });
       toast(
         (t) => (
           <div className="flex items-center gap-3 text-sm">
@@ -1841,7 +1863,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
             <button
               type="button"
               onClick={() => {
-                updateSectionConfig(section.id, { educationIds: prevIds });
+                updateSectionConfig(section.id, { educationIds: prevIds, localItems: prevLocal });
                 toast.dismiss(t.id);
               }}
               className="font-semibold text-blue-600 hover:underline cursor-pointer"
@@ -1858,12 +1880,12 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
       <div className="space-y-4">
         <div className="space-y-2">
           <div className="text-[11px] font-medium text-slate-500">
-            In this resume · {selectedItems.length}
+            In this resume · {allSelectedItems.length}
           </div>
-          {selectedItems.length > 0 && (
+          {allSelectedItems.length > 0 && (
             <SortableList
-              items={selectedItems.map((x) => x.item)}
-              getId={(item) => item._id}
+              items={allSelectedItems.map((x) => x.item)}
+              getId={(item, index) => item._id || item.id || `edu-${index}`}
               onReorder={(next) =>
                 updateSectionConfig(section.id, { educationIds: next.map((item) => item._id) })
               }
