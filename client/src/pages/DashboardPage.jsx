@@ -16,7 +16,6 @@ import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function DashboardPage() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -42,8 +41,6 @@ export default function DashboardPage() {
     toggleSelect,
     toggleSelectAll,
     selectButtonRef,
-    selectAllRef,
-    emptyFallbackRef,
   } = useSelectMode();
   const [confirmBulkTrash, setConfirmBulkTrash] = useState(false);
   const [isBulkTrashing, setIsBulkTrashing] = useState(false);
@@ -258,8 +255,6 @@ export default function DashboardPage() {
     {
       key: 'title',
       label: 'Name',
-      sortable: true,
-      sortValue: (r) => r.title.toLowerCase(),
       render: (r) => (
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-slate-400 shrink-0" />

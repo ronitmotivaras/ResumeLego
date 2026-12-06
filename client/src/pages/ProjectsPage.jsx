@@ -10,7 +10,6 @@ import PageHeader from '../components/PageHeader';
 import CenteredDialog from '../components/CenteredDialog';
 import DateField from '../components/DateField';
 import ConfirmDialog from '../components/ConfirmDialog';
-import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
 const emptyForm = {
   title: '',

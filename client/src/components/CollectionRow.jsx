@@ -38,11 +38,6 @@ export default function CollectionRow({
       ? formatCount(count, 'group', 'groups')
       : formatCount(count, 'item', 'items');
 
-  const usedCount = collection.usedInResumes || 0;
-  const usedText =
-    usedCount === 0
-      ? 'Not used yet'
-      : `Used in ${formatCount(usedCount, 'resume', 'resumes')}`;
   const isEmpty = count === 0;
   const targetUrl = `/library/c/${collection._id}`;
 

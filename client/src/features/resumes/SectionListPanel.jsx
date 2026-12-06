@@ -23,6 +23,7 @@ import { formatLayoutSummary } from './layoutDefaults';
 import {
   resolveSectionType,
   resolveSectionTitle,
+  resolveSectionItems,
 } from '../../utils/sectionResolver';
 import { STARTER_META, formatCount } from '../../constants/starterCollections';
 
@@ -39,9 +40,24 @@ function getSectionStyle(sec, collections) {
 
 const DEFAULT_HEADER_KEYS = ['email', 'phone', 'location', 'linkedin', 'github'];
 
-function getSectionSummary(sec, collections) {
+function countResolvedItems(ids, localItems, libraryItems, librariesLoaded) {
+  const localIds = new Set((localItems || []).map((i) => String(i.id)));
+  const libraryIds = new Set((libraryItems || []).map((i) => String(i._id)));
+  const unique = new Set();
+  for (const id of ids || []) {
+    const sid = String(id);
+    if (!librariesLoaded || localIds.has(sid) || libraryIds.has(sid)) {
+      unique.add(sid);
+    }
+  }
+  return unique.size;
+}
+
+function getSectionSummary(sec, collections, libraries) {
   const effectiveType = resolveSectionType(sec, collections);
   const cfg = sec.config || {};
+  const librariesLoaded = Boolean(libraries);
+  const libraryItems = librariesLoaded ? resolveSectionItems(sec, libraries) : [];
   switch (effectiveType) {
     case 'header': {
       const vf = cfg.visibleFields || {};
@@ -57,23 +73,23 @@ function getSectionSummary(sec, collections) {
         ? '1 summary'
         : 'Nothing selected';
     case 'skills': {
-      const n = (cfg.skillGroupIds || []).length + (cfg.localItems || []).length;
+      const n = countResolvedItems(cfg.skillGroupIds, cfg.localItems, libraryItems, librariesLoaded);
       return n === 0 ? 'Nothing selected' : formatCount(n, 'group', 'groups');
     }
     case 'projects': {
-      const n = (cfg.projectIds || cfg.itemIds || []).length + (cfg.localItems || []).length;
+      const n = countResolvedItems(cfg.projectIds || cfg.itemIds, cfg.localItems, libraryItems, librariesLoaded);
       return n === 0 ? 'Nothing selected' : formatCount(n, 'project', 'projects');
     }
     case 'experience': {
-      const n = (cfg.experienceIds || cfg.itemIds || []).length + (cfg.localItems || []).length;
+      const n = countResolvedItems(cfg.experienceIds || cfg.itemIds, cfg.localItems, libraryItems, librariesLoaded);
       return n === 0 ? 'Nothing selected' : formatCount(n, 'entry', 'entries');
     }
     case 'education': {
-      const n = (cfg.educationIds || cfg.itemIds || []).length + (cfg.localItems || []).length;
+      const n = countResolvedItems(cfg.educationIds || cfg.itemIds, cfg.localItems, libraryItems, librariesLoaded);
       return n === 0 ? 'Nothing selected' : formatCount(n, 'entry', 'entries');
     }
     case 'collection': {
-      const n = (cfg.itemIds || []).length + (cfg.localItems || []).length;
+      const n = countResolvedItems(cfg.itemIds, cfg.localItems, libraryItems, librariesLoaded);
       return n === 0 ? 'Nothing selected' : formatCount(n, 'item', 'items');
     }
     case 'custom':
@@ -86,6 +102,7 @@ function getSectionSummary(sec, collections) {
 export default function SectionListPanel({
   onSelectSection,
   collections = [],
+  libraries,
   collapsed = false,
 }) {
   const {
@@ -110,29 +127,57 @@ export default function SectionListPanel({
   const railAddRef = useRef(null);
   const [contextMenu, setContextMenu] = useState(null); // { section, x, y }
   const [removeTarget, setRemoveTarget] = useState(null);
-  const [openGroup, setOpenGroup] = useState(() => {
+  const [openGroups, setOpenGroups] = useState(() => {
     try {
       const saved = localStorage.getItem('editorSidebarGroup');
-      if (saved === 'inResume' || saved === 'add' || saved === 'design' || saved === 'none') {
-        return saved === 'none' ? null : saved;
+      if (saved === 'inResume' || saved === 'add' || saved === 'design') {
+        return { inResume: saved === 'inResume', add: saved === 'add', design: saved === 'design' };
+      }
+      if (saved === 'none') {
+        return { inResume: false, add: false, design: false };
+      }
+      if (saved && saved.startsWith('{')) {
+        return JSON.parse(saved);
       }
     } catch {
       // ignore
     }
-    return 'inResume';
+    return { inResume: true, add: false, design: false };
   });
 
-  const setGroup = (group) => {
-    setOpenGroup(group);
+  const saveGroups = (next) => {
     try {
-      localStorage.setItem('editorSidebarGroup', group ?? 'none');
+      localStorage.setItem('editorSidebarGroup', JSON.stringify(next));
     } catch {
       // ignore
     }
   };
 
+  const setGroup = (group) => {
+    const next = {
+      inResume: group === 'inResume',
+      add: group === 'add',
+      design: group === 'design',
+    };
+    setOpenGroups(next);
+    saveGroups(next);
+  };
+
+  const ensureGroupOpen = (group) => {
+    setOpenGroups((prev) => {
+      if (prev[group]) return prev;
+      const next = { ...prev, [group]: true };
+      saveGroups(next);
+      return next;
+    });
+  };
+
   const toggleGroup = (group) => {
-    setGroup(openGroup === group ? null : group);
+    setOpenGroups((prev) => {
+      const next = { ...prev, [group]: !prev[group] };
+      saveGroups(next);
+      return next;
+    });
   };
   const [hintSeen, setHintSeen] = useState(() => {
     try {
@@ -191,6 +236,7 @@ export default function SectionListPanel({
   if (!existingTypes.has('header')) {
     addableItems.push({
       key: 'header',
+      sortKey: 'header',
       label: 'Header',
       style: STARTER_META.header,
       onAdd: () => {
@@ -201,11 +247,15 @@ export default function SectionListPanel({
   }
 
   for (const col of collections) {
+    if (col.templateType === 'summary' || col.starterKey === 'summary' || col.systemKey === 'summary') {
+      continue;
+    }
     const builtInType = col.systemKey ? BUILTIN_MAP[col.systemKey] : null;
     if (builtInType) {
       if (!existingTypes.has(builtInType)) {
         addableItems.push({
           key: builtInType,
+          sortKey: builtInType,
           label: col.name,
           style: STARTER_META[builtInType] || STARTER_META.collection,
           onAdd: () => {
@@ -217,6 +267,7 @@ export default function SectionListPanel({
     } else if (!existingCollectionIds.has(col._id)) {
       addableItems.push({
         key: col._id,
+        sortKey: col.starterKey || col.templateType || col.name?.toLowerCase(),
         label: col.name,
         style: getSectionStyle({ type: 'collection', title: col.name }, collections),
         onAdd: () => {
@@ -226,6 +277,15 @@ export default function SectionListPanel({
       });
     }
   }
+
+  const ADDABLE_ORDER = ['header', 'education', 'skills', 'projects', 'experience', 'certifications', 'achievements'];
+  addableItems.sort((a, b) => {
+    const idxA = ADDABLE_ORDER.indexOf(a.sortKey);
+    const idxB = ADDABLE_ORDER.indexOf(b.sortKey);
+    const rankA = idxA === -1 ? ADDABLE_ORDER.length : idxA;
+    const rankB = idxB === -1 ? ADDABLE_ORDER.length : idxB;
+    return rankA - rankB;
+  });
 
   // Collapsed 52px Icon Rail
   if (collapsed) {
@@ -247,7 +307,7 @@ export default function SectionListPanel({
             const style = getSectionStyle(sec, collections);
             const Icon = style.icon;
             const title = resolveSectionTitle(sec, collections);
-            const summary = getSectionSummary(sec, collections);
+            const summary = getSectionSummary(sec, collections, libraries);
             const isOpen = openSectionId === sec.id;
 
             return (
@@ -316,12 +376,20 @@ export default function SectionListPanel({
                 );
               })}
               <div className="my-1 border-t border-slate-100" />
+              {collections.length === 0 && (
+                <p className="px-2 py-2 text-xs text-slate-500">
+                  Create a collection in your Library to add more sections.{' '}
+                  <Link to="/library" className="font-medium text-slate-900 underline hover:text-slate-700">
+                    Go to Library
+                  </Link>
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   addSection('custom');
                   selectSection(null);
-                  setGroup('inResume');
+                  ensureGroupOpen('inResume');
                   const nextId = useEditorStore.getState().selectedSectionId;
                   if (nextId) openSection(nextId);
                   setRailAddOpen(false);
@@ -361,20 +429,20 @@ export default function SectionListPanel({
               className="w-full flex items-center justify-between px-1.5 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
             >
               <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                {openGroup === 'inResume' ? (
+                {openGroups.inResume ? (
                   <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                 )}
                 In this resume
               </span>
-              {openGroup !== 'inResume' && (
+              {!openGroups.inResume && (
                 <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full tabular-nums">
                   {sections.length}
                 </span>
               )}
             </button>
-            {openGroup === 'inResume' && (
+            {openGroups.inResume && (
               <div className="mt-1">
                 {sections.length === 0 ? (
                   <p className="px-2 py-1.5 text-xs text-slate-400">No sections yet</p>
@@ -392,7 +460,7 @@ export default function SectionListPanel({
                     const style = getSectionStyle(sec, collections);
                     const Icon = style.icon;
                     const title = resolveSectionTitle(sec, collections);
-                    const summary = getSectionSummary(sec, collections);
+                    const summary = getSectionSummary(sec, collections, libraries);
 
                     const openRowMenu = (x, y, el) => {
                       lastMenuRowRef.current = el;
@@ -503,20 +571,20 @@ export default function SectionListPanel({
             className="w-full flex items-center justify-between px-1.5 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
           >
             <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-              {openGroup === 'add' ? (
+              {openGroups.add ? (
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               ) : (
                 <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
               )}
               Add a section
             </span>
-            {openGroup !== 'add' && addableItems.length > 0 && (
+            {!openGroups.add && addableItems.length > 0 && (
               <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full tabular-nums">
                 {addableItems.length}
               </span>
             )}
           </button>
-          {openGroup === 'add' && (
+          {openGroups.add && (
             <div className="mt-1 space-y-1">
               {sections.length === 0 && (
                 <p className="px-1.5 pb-2 text-[12px] text-slate-500">
@@ -533,7 +601,7 @@ export default function SectionListPanel({
                       item.onAdd();
                       selectSection(null);
                       if (onSelectSection) onSelectSection(null);
-                      setGroup('inResume');
+                      ensureGroupOpen('inResume');
                     }}
                     className="w-full flex items-center gap-2.5 min-h-[44px] px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 transition-colors cursor-pointer"
                   >
@@ -549,12 +617,20 @@ export default function SectionListPanel({
                   </button>
                 );
               })}
+              {collections.length === 0 && (
+                <p className="px-2 py-2 text-xs text-slate-500">
+                  Create a collection in your Library to add more sections.{' '}
+                  <Link to="/library" className="font-medium text-slate-900 underline hover:text-slate-700">
+                    Go to Library
+                  </Link>
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   addSection('custom');
                   selectSection(null);
-                  setGroup('inResume');
+                  ensureGroupOpen('inResume');
                   const nextId = useEditorStore.getState().selectedSectionId;
                   if (nextId) openSection(nextId);
                   if (onSelectSection) onSelectSection(nextId);
@@ -576,7 +652,7 @@ export default function SectionListPanel({
             className="w-full flex items-center justify-between px-1.5 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
           >
             <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-              {openGroup === 'design' ? (
+              {openGroups.design ? (
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               ) : (
                 <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
@@ -584,7 +660,7 @@ export default function SectionListPanel({
               Design
             </span>
           </button>
-          {openGroup === 'design' && (
+          {openGroups.design && (
             <div className="mt-1 space-y-1">
               {[
                 {

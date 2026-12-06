@@ -9,7 +9,6 @@ import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
 import CenteredDialog from '../components/CenteredDialog';
 import ConfirmDialog from '../components/ConfirmDialog';
-import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 
 export default function SkillGroupsPage({ embedded = false }) {
   const queryClient = useQueryClient();
@@ -19,7 +18,6 @@ export default function SkillGroupsPage({ embedded = false }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [name, setName] = useState('');
   const [skillNames, setSkillNames] = useState(['']);
-  const [isSaving, setIsSaving] = useState(false);
   const skillInputRefs = useRef([]);
   const shouldFocusLastRef = useRef(false);
   const [draggedId, setDraggedId] = useState(null);

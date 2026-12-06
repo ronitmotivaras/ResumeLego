@@ -4,7 +4,7 @@ export default function Input({ label, error, className = '', ...props }) {
       {label && (
         <label className="block text-sm font-medium text-slate-700">
           {label}
-          {props.required && <span className="text-red-500 ml-0.5">*</span>}
+          {props.required && <span className="text-red-500 ml-0.5" aria-hidden="true">*</span>}
         </label>
       )}
       <input

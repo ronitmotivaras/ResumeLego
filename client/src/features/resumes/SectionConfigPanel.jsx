@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatDateRange } from '../../utils/dateFormat';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -73,7 +74,7 @@ function AddableSectionPanel({
       {selectedIds.length > 0 && (
         <div className="space-y-2">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Added ({selectedIds.length})
+            Added ({selectedIds.filter((id) => resolveAddedItem(id)).length})
           </div>
           <SortableList
             items={selectedIds.map(resolveAddedItem).filter(Boolean)}
@@ -93,6 +94,9 @@ function AddableSectionPanel({
                       <DragHandle {...dragHandleProps} aria-label={`Reorder ${getLabel(item)}`} />
                       <span className="text-sm font-medium text-slate-800 truncate">
                         {getLabel(item)}
+                        {item.subtitle && (
+                          <span className="font-normal text-slate-500"> - {item.subtitle}</span>
+                        )}
                       </span>
                     </div>
                     <div className="flex items-center gap-0.5 shrink-0">
@@ -103,6 +107,17 @@ function AddableSectionPanel({
                           aria-label="Edit for this resume"
                           title="Edit for this resume"
                           className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {isLocal && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenEditLocal?.(item)}
+                          title="Edit"
+                          aria-label="Edit"
+                          className="p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer shrink-0"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -128,39 +143,16 @@ function AddableSectionPanel({
                     </div>
                   )}
 
-                  {(isLocal || hasOverride) && (
+                  {hasOverride && (
                     <div className="flex flex-wrap items-center gap-3 pl-6 pt-0.5">
-                      {isLocal ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onOpenEditLocal?.(item)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-indigo-600 cursor-pointer"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onSaveLocalToLibrary?.(item)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer"
-                          >
-                            <BookmarkPlus className="h-3 w-3" />
-                            Save to Library
-                          </button>
-                        </>
-                      ) : (
-                        hasOverride && (
-                          <button
-                            type="button"
-                            onClick={() => onResetOverride?.(id)}
+                      <button
+                        type="button"
+                        onClick={() => onResetOverride?.(id)}
                             className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-rose-600 cursor-pointer"
                           >
                             <RotateCcw className="h-3 w-3" />
                             Reset to Library version
                           </button>
-                        )
-                      )}
                     </div>
                   )}
                 </div>
@@ -251,7 +243,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     const profile = libraries?.profile || {};
     const visibleFields = cfg.visibleFields || {};
 
-    const defaultContactOrder = ['email', 'phone', 'location'];
+    const defaultContactOrder = ['location', 'email', 'phone'];
     const contactOrder = Array.isArray(cfg.contactOrder) && cfg.contactOrder.length === 3
       ? cfg.contactOrder
       : defaultContactOrder;
@@ -1323,7 +1315,12 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
           (c) => String(c._id) === String(section.collectionId)
         )
       : null;
-  const collectionItemType = collectionObj?.itemType || 'entries';
+  const collectionItemType =
+    collectionObj?.templateType === 'simple' ||
+    collectionObj?.style === 'simple' ||
+    collectionObj?.itemType === 'simple'
+      ? 'simple'
+      : 'entries';
 
   const openCreateDrawer = (targetType = effectiveType, defaultSave = true, titleLabel = 'item') => {
     setItemDrawer({
@@ -1658,10 +1655,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     const unselectedLibItems = libItems.filter((i) => !selectedIds.includes(i._id));
 
     const formatExpDates = (e) => {
-      const start = (e.startDate || '').trim();
-      const end = e.isCurrent ? 'Present' : (e.endDate || '').trim();
-      if (start && end) return `${start} – ${end}`;
-      return start || end || '';
+      return formatDateRange(e.startDate, e.isCurrent ? 'Present' : e.endDate);
     };
 
     const formatExpMeta = (e) => {
@@ -1820,17 +1814,21 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
     const unselectedLibItems = libItems.filter((i) => !selectedIds.includes(i._id));
 
     const formatEduDates = (ed) => {
-      const start = (ed.startDate || '').trim();
-      const end = ed.isCurrent ? 'Present' : (ed.endDate || '').trim();
-      if (start && end) return `${start} – ${end}`;
-      return start || end || '';
+      return formatDateRange(ed.startDate, ed.isCurrent ? 'Present' : ed.endDate);
+    };
+
+    const formatEduTitle = (ed) => {
+      const deg = (ed.degree || '').trim();
+      const field = (ed.field || '').trim();
+      if (deg && field) return `${deg} in ${field}`;
+      return deg || field || (ed.institution || '').trim() || 'Untitled';
     };
 
     const formatEduSubtitle = (ed) => {
       const inst = (ed.institution || '').trim();
       const dates = formatEduDates(ed);
-      if (inst && dates) return `${inst} · ${dates}`;
-      return inst || dates || '';
+      const grade = (ed.grade || '').trim() ? `Grade: ${ed.grade.trim()}` : '';
+      return [inst, dates, grade].filter(Boolean).join(' · ');
     };
 
     const removeEducation = (id) => {
@@ -1878,7 +1876,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
                       icon={GraduationCap}
                       iconBg="bg-blue-50"
                       iconColor="text-blue-600"
-                      title={item.degree || 'Untitled degree'}
+                      title={formatEduTitle(item)}
                       subtitle={formatEduSubtitle(item)}
                       meta={item.gpa ? `GPA: ${item.gpa}` : ''}
                       editLabel={`Edit ${item.degree || 'education'}`}
@@ -1922,7 +1920,7 @@ export default function SectionConfigPanel({ libraries, onOpenPersonalDetails })
                   icon={GraduationCap}
                   iconBg="bg-blue-50"
                   iconColor="text-blue-600"
-                  title={item.degree || 'Untitled degree'}
+                  title={formatEduTitle(item)}
                   subtitle={formatEduSubtitle(item)}
                   meta={item.gpa ? `GPA: ${item.gpa}` : ''}
                   addLabel="Add to resume"

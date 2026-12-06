@@ -104,12 +104,12 @@ export default function SortableList({
       const idx = ids.indexOf(active.id);
       return `Picked up ${itemLabel} at position ${idx + 1} of ${ids.length}.`;
     },
-    onDragOver({ active, over }) {
+    onDragOver({ over }) {
       if (!over) return;
       const idx = ids.indexOf(over.id);
       return `Moved ${itemLabel} to position ${idx + 1} of ${ids.length}.`;
     },
-    onDragEnd({ active, over }) {
+    onDragEnd({ over }) {
       if (!over) return `Cancelled moving ${itemLabel}.`;
       const idx = ids.indexOf(over.id);
       return `Dropped ${itemLabel} at position ${idx + 1} of ${ids.length}.`;

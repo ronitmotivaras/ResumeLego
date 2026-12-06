@@ -98,7 +98,7 @@ export default function OtherLinkDialogForm({
         <form id={formId} onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
             <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Link name <span className="text-red-500">*</span>
+              Link name
             </label>
             <input
               ref={nameInputRef}
@@ -123,7 +123,7 @@ export default function OtherLinkDialogForm({
 
           <div>
             <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Link <span className="text-red-500">*</span>
+              Link
             </label>
             <input
               ref={linkInputRef}

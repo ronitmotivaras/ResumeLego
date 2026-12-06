@@ -192,28 +192,6 @@ export const useEditorStore = create((set) => ({
       };
     }),
 
-  addCollectionSection: (collection) =>
-    set((state) => {
-      if (!state.resume) return state;
-      const id = crypto.randomUUID();
-      const newSec = {
-        id,
-        type: 'collection',
-        collectionId: collection._id,
-        title: collection.name,
-        visible: true,
-        order: state.resume.sections.length,
-        config: { itemIds: [] },
-      };
-      return {
-        ...withDirty(state, {
-          ...state.resume,
-          sections: [...state.resume.sections, newSec],
-        }),
-        selectedSectionId: id,
-      };
-    }),
-
   deleteSection: (id) =>
     set((state) => {
       if (!state.resume) return state;

@@ -12,17 +12,6 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { generatePdf } from '../services/pdfService.js';
 import { validateSectionsItems } from '../validators/resumeItemSchemas.js';
 
-function createDefaultSections() {
-  return [
-    { id: uuidv4(), type: 'header', title: 'Header', visible: true, order: 0, config: {} },
-    { id: uuidv4(), type: 'summary', title: 'Summary', visible: true, order: 1, config: {} },
-    { id: uuidv4(), type: 'experience', title: 'Experience', visible: true, order: 2, config: { experienceIds: [] } },
-    { id: uuidv4(), type: 'projects', title: 'Projects', visible: true, order: 3, config: { projectIds: [] } },
-    { id: uuidv4(), type: 'skills', title: 'Technical Skills', visible: true, order: 4, config: { skillGroupIds: [] } },
-    { id: uuidv4(), type: 'education', title: 'Education', visible: true, order: 5, config: { educationIds: [] } },
-  ];
-}
-
 export async function cleanupOldTrash() {
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const result = await Resume.deleteMany({

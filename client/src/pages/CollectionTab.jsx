@@ -4,7 +4,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Pencil, Trash2, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { collectionsApi } from '../api/libraryApi';
-import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';

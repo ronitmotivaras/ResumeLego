@@ -45,12 +45,21 @@ export default function LibraryPage() {
   const [deleteTargets, setDeleteTargets] = useState(null);
   const [confirmText, setConfirmText] = useState('');
 
-  const filtered = collections.filter(
-    (c) =>
-      c.templateType !== 'summary' &&
-      c.starterKey !== 'summary' &&
-      c.name.toLowerCase().includes(search.trim().toLowerCase())
-  );
+  const COLLECTION_ORDER = ['education', 'skills', 'projects', 'experience', 'certifications', 'achievements'];
+  const getCollectionRank = (c) => {
+    const key = c.starterKey || c.templateType;
+    const idx = COLLECTION_ORDER.indexOf(key);
+    return idx === -1 ? COLLECTION_ORDER.length : idx;
+  };
+
+  const filtered = collections
+    .filter(
+      (c) =>
+        c.templateType !== 'summary' &&
+        c.starterKey !== 'summary' &&
+        c.name.toLowerCase().includes(search.trim().toLowerCase())
+    )
+    .sort((a, b) => getCollectionRank(a) - getCollectionRank(b));
 
   const allFilteredIds = filtered.map((c) => c._id);
 
@@ -258,6 +267,7 @@ export default function LibraryPage() {
         >
           <Input
             label="Name"
+            autoFocus
             value={newName}
             maxLength={40}
             error={newError}
@@ -266,6 +276,7 @@ export default function LibraryPage() {
               if (newError) setNewError('');
             }}
             placeholder="Enter collection name"
+            autoFocus
           />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setIsNewOpen(false)}>
@@ -302,6 +313,7 @@ export default function LibraryPage() {
         >
           <Input
             label="Name"
+            autoFocus
             value={renameName}
             maxLength={40}
             error={renameError}

@@ -84,8 +84,8 @@ function fontCss(f, wholeFont = 'Inter', accent = '#1e293b', fallbackColor = und
 }
 
 export default function ResumePreview({ libraries, onPageCountChange, scrollContainerRef, zoomSensitivity = 'medium' }) {
-  const { resume, selectSection, addSection } = useEditorStore();
-  const { zoom, fitMode, zoomBy, openSection, setComputedScale, setZoom, showMarginGuides, setPageCount, hoveredTextStyle } = useEditorUIStore();
+  const { resume, selectSection } = useEditorStore();
+  const { zoom, fitMode, openSection, setComputedScale, setZoom, showMarginGuides, setPageCount, hoveredTextStyle } = useEditorUIStore();
   const containerRef = useRef(null);
   const holderRef = useRef(null);
   const transformRef = useRef(null);
@@ -297,7 +297,6 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
       {visibleSections.map((sec) => {
         const cfg = sec.config || {};
         const effectiveType = resolveSectionType(sec, libraries?.collections || []);
-        const sectionTitle = resolveSectionTitle(sec, libraries?.collections || []);
 
         if (effectiveType === 'header') {
           const vf = cfg.visibleFields || {};
@@ -311,7 +310,7 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
           const seen = new Set();
           const contactOrder = Array.isArray(cfg.contactOrder) && cfg.contactOrder.length === 3
             ? cfg.contactOrder
-            : ['email', 'phone', 'location'];
+            : ['location', 'email', 'phone'];
           const linksOrder = Array.isArray(cfg.linksOrder) && cfg.linksOrder.length === 3
             ? cfg.linksOrder
             : ['linkedin', 'github', 'portfolio'];
@@ -801,15 +800,30 @@ export default function ResumePreview({ libraries, onPageCountChange, scrollCont
               style={{ marginBottom: `${theme.sectionSpacing || 12}px` }}
             >
               <h2 style={headingStyle}>{sec.title}</h2>
-              {col.style === 'simple' ? (
+              {(col.style === 'simple' || col.templateType === 'simple') ? (
                 <ul className="list-disc list-outside ml-4 space-y-0.5">
                   {items.map((item) => (
-                    <li key={item._id} style={fontCss(fonts.body)}>
-                      {item.text}
-                      {item.date && (
+                    <li key={item._id || item.id} style={fontCss(fonts.body)}>
+                      {item.text || item.title}
+                      {(item.date || item.startDate) && (
                         <span style={{ ...fontCss(fonts.small), color: '#475569' }}>
                           {' '}
-                          ({item.date})
+                          ({item.date || item.startDate})
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : col.starterKey === 'certifications' ? (
+                <ul className="list-disc list-outside ml-4 space-y-0.5">
+                  {items.map((item) => (
+                    <li key={item._id || item.id} style={fontCss(fonts.body)}>
+                      <span style={{ fontWeight: fonts.subHeading?.weight || 600 }}>{item.title}</span>
+                      {item.subtitle && <span> — {item.subtitle}</span>}
+                      {(item.startDate || item.endDate) && (
+                        <span style={{ ...fontCss(fonts.small), color: '#475569' }}>
+                          {' '}
+                          ({item.startDate || item.endDate})
                         </span>
                       )}
                     </li>

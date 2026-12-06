@@ -27,10 +27,10 @@ export function useAuth() {
 
   const signupMutation = useMutation({
     mutationFn: authApi.signup,
-    onSuccess: (res) => {
-      queryClient.setQueryData(['auth', 'me'], res);
-      toast.success('Account created!');
-      navigate('/');
+    onSuccess: () => {
+      queryClient.setQueryData(['auth', 'me'], null);
+      toast.success('Account created! Please sign in.');
+      navigate('/login');
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || 'Signup failed');

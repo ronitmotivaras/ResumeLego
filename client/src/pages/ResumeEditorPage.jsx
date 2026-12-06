@@ -4,14 +4,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Save,
   Download,
-  Palette,
   Layers,
   Loader2,
-  Menu,
   Pencil,
   CheckCircle2,
-  PanelLeftClose,
-  PanelLeftOpen,
   Maximize2,
   Minimize2,
   Minus,
@@ -288,8 +284,6 @@ export default function ResumeEditorPage() {
   };
 
   const scrollToPreviewSection = (sectionId) => {
-    setActiveTab('content');
-    setSidebarOpen(false);
     const el = document.getElementById(`preview-section-${sectionId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -373,6 +367,7 @@ export default function ResumeEditorPage() {
             <SectionListPanel
               onSelectSection={scrollToPreviewSection}
               collections={data?.libraries?.collections || []}
+              libraries={data?.libraries}
               collapsed={!sidebarOpen}
             />
           </aside>

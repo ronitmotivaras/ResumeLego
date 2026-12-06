@@ -190,7 +190,7 @@ export default function ItemForm({
             <div className="flex items-center justify-between">
               <label htmlFor={inputId} className="block text-xs font-medium text-slate-700">
                 {field.label}
-                {field.required && <span className="text-rose-500 ml-0.5">*</span>}
+                {field.required && <span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>}
               </label>
               {field.showCounter && field.maxLength && (
                 <span

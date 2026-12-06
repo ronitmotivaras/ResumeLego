@@ -71,18 +71,27 @@ export const SECTION_ITEM_SCHEMAS = {
     link: cleanStr(300).optional().default(''),
     bullets: cleanStrArray(400, 30).optional().default([]),
   }),
-  simple: z.object({
-    id: z.string().max(100).optional(),
-    text: reqCleanStr(400, 'Text'),
-    date: cleanStr(40).optional().default(''),
-  }),
+  simple: z
+    .object({
+      id: z.string().max(100).optional(),
+      text: cleanStr(400).optional().default(''),
+      title: cleanStr(400).optional().default(''),
+      date: cleanStr(40).optional().default(''),
+    })
+    .transform((obj) => ({
+      ...obj,
+      text: obj.text || obj.title,
+    }))
+    .refine((obj) => obj.text.length > 0, { message: 'Text is required' }),
 };
 
 export function getSchemaForSection(section) {
   if (!section) return SECTION_ITEM_SCHEMAS.entries;
   if (section.type === 'collection') {
     const itemType = section.collectionItemType || section.config?.collectionItemType;
-    return itemType === 'simple' ? SECTION_ITEM_SCHEMAS.simple : SECTION_ITEM_SCHEMAS.entries;
+    if (itemType === 'simple') return SECTION_ITEM_SCHEMAS.simple;
+    if (itemType === 'entries') return SECTION_ITEM_SCHEMAS.entries;
+    return z.union([SECTION_ITEM_SCHEMAS.entries, SECTION_ITEM_SCHEMAS.simple]);
   }
   return SECTION_ITEM_SCHEMAS[section.type] || SECTION_ITEM_SCHEMAS.entries;
 }

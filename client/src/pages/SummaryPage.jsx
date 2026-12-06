@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Pencil, Trash2, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { summariesApi } from '../api/libraryApi';
-import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import PageContainer from '../components/PageContainer';
@@ -277,7 +276,7 @@ export default function SummaryPage() {
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium text-slate-700">
-                Summary Text<span className="text-red-500 ml-0.5">*</span>
+                Summary Text
               </label>
               <span className="text-xs text-slate-400">{text.length} / 600</span>
             </div>

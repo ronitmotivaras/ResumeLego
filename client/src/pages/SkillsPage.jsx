@@ -9,7 +9,6 @@ import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
-import LibraryBreadcrumb from '../components/LibraryBreadcrumb';
 import SkillGroupsPage from './SkillGroupsPage';
 
 export default function SkillsPage() {

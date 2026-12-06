@@ -122,7 +122,7 @@ export default function SummaryDialogForm({
 
           <div>
             <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Summary <span className="text-red-500">*</span>
+              Summary
             </label>
             <textarea
               ref={textareaRef}
