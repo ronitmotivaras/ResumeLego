@@ -20,7 +20,7 @@ Tailoring a resume for every job application shouldn't mean maintaining dozens o
 - **Modular Content Libraries**
   - Personal Details, Summary, Skills, Skill Groups, Projects, Experience, and Education.
 - **Interactive Resume Editor**
-  - Select, reorder, and customize blocks per resume without duplicating underlying data.
+  - Drag-and-drop section and item reordering, per-resume block customization without duplicating underlying data, live zoomable preview, and typography, layout, and color controls.
 - **One-Click PDF Export**
   - Server-side PDF generation using Puppeteer for consistent formatting.
 - **Trash & Recovery**
@@ -34,7 +34,7 @@ Tailoring a resume for every job application shouldn't mean maintaining dozens o
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, Vite, React Router, Tailwind CSS v4, Zustand, TanStack Query, Axios, Lucide React, React Hot Toast |
+| **Frontend** | React 19, Vite, React Router, Tailwind CSS v4, Zustand, TanStack Query, Axios, `@dnd-kit`, `@fontsource`, Lucide React, React Hot Toast |
 | **Backend** | Node.js, Express (ES Modules), MongoDB, Mongoose, JWT (`httpOnly` cookies), bcryptjs, Zod, Puppeteer |
 
 ---
@@ -55,7 +55,8 @@ ResumeLego/
         ├── models/         # Mongoose schemas
         ├── routes/         # API route definitions
         ├── services/       # Business logic & PDF generation
-        └── utils/          # Shared helpers
+        ├── utils/          # Shared helpers
+        └── validators/     # Zod request validation schemas
 ```
 
 ---
@@ -94,4 +95,4 @@ cp .env.example .env
 npm run dev
 ```
 
-Open **[http://localhost:5173](http://localhost:5173)** in your browser.
+Update `client/.env` if needed (defaults to `VITE_API_URL=http://localhost:5000/api`), then open **[http://localhost:5173](http://localhost:5173)** in your browser.
