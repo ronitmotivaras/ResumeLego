@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ChevronDown,
   Check,
+  Menu,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { resumeApi } from '../api/resumeApi';
@@ -301,8 +302,18 @@ export default function ResumeEditorPage() {
   return (
     <div className="h-screen flex flex-col bg-slate-100 overflow-hidden">
       {/* Single Editor Header (56px) */}
-      <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-14 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          {!focusMode && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label="Toggle editor sidebar"
+              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer shrink-0"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          )}
           <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
             <Layers className="h-4 w-4" />
           </div>
@@ -318,7 +329,7 @@ export default function ResumeEditorPage() {
               }}
               autoFocus
               onFocus={(e) => e.target.select()}
-              className="text-base font-bold text-slate-900 bg-white border border-slate-300 rounded-md px-2 py-0.5 focus:border-slate-900 focus:outline-none min-w-[160px] max-w-xs"
+              className="text-base font-bold text-slate-900 bg-white border border-slate-300 rounded-md px-2 py-0.5 focus:border-slate-900 focus:outline-none min-w-0 w-40 sm:w-64"
             />
           ) : (
             <button
@@ -328,7 +339,7 @@ export default function ResumeEditorPage() {
               aria-label="Rename resume"
               className="group flex items-center gap-1.5 min-w-0 text-left cursor-text rounded-md px-1.5 py-0.5 hover:bg-slate-100"
             >
-              <span className="text-base font-bold text-slate-900 truncate max-w-[180px] sm:max-w-xs group-hover:underline underline-offset-2">
+              <span className="text-sm sm:text-base font-bold text-slate-900 truncate max-w-[140px] sm:max-w-xs group-hover:underline underline-offset-2">
                 {resume.title}
               </span>
               <Pencil className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600 transition-colors shrink-0" />
@@ -373,11 +384,20 @@ export default function ResumeEditorPage() {
           </aside>
         )}
 
+        {!focusMode && sidebarOpen && (
+          <div
+            onClick={toggleSidebar}
+            className="fixed inset-0 top-14 z-20 bg-black/30 lg:hidden"
+          />
+        )}
+
         {!focusMode && (
           <section
             id="editor-settings"
             className={`bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 overflow-hidden transition-all duration-200 ease-out motion-reduce:transition-none ${
-              openSectionId || openDesignTopic ? 'w-80' : 'w-0 border-r-0'
+              openSectionId || openDesignTopic
+                ? 'fixed inset-0 top-14 z-40 w-full sm:w-80 lg:static lg:z-auto lg:w-80'
+                : 'w-0 border-r-0 pointer-events-none lg:pointer-events-auto'
             }`}
           >
           <div className="flex-1 overflow-y-auto p-4">
@@ -408,7 +428,7 @@ export default function ResumeEditorPage() {
           {/* Fixed Toolbar above Preview ScrollArea */}
           <div
             ref={toolbarRef}
-            className="shrink-0 z-20 bg-white border-b border-slate-200 px-4 h-11 flex items-center justify-between gap-2"
+            className="shrink-0 z-20 bg-white border-b border-slate-200 px-2.5 sm:px-4 h-11 flex items-center justify-between gap-2"
           >
             <div className="flex items-center gap-2 text-xs min-w-0">
               {saveMutation.isPending ? (

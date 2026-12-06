@@ -9,7 +9,7 @@ function loadSidebarPref() {
   } catch {
     // ignore storage errors
   }
-  return true;
+  return typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
 }
 
 function saveSidebarPref(open) {

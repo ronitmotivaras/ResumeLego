@@ -353,7 +353,7 @@ export default function ProjectsPage() {
             onChange={handleChange('techStackText')}
             placeholder="Type a technology, press Enter"
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="GitHub Link"
               value={form.githubLink}
