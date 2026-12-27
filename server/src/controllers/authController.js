@@ -55,7 +55,12 @@ export const login = asyncHandler(async (req, res) => {
 
   setTokenCookie(res, user._id);
   res.json({
-    user: { id: user._id, name: user.name, email: user.email },
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      hasPassword: Boolean(user.passwordHash),
+    },
   });
 });
 
@@ -70,11 +75,15 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const getMe = asyncHandler(async (req, res) => {
+  const hasPassword = Boolean(
+    await User.exists({ _id: req.user._id, passwordHash: { $exists: true, $ne: null } })
+  );
   res.json({
     user: {
       id: req.user._id,
       name: req.user.name,
       email: req.user.email,
+      hasPassword,
     },
   });
 });
@@ -111,25 +120,30 @@ export const updatePassword = asyncHandler(async (req, res) => {
   if (!user) {
     return res.status(404).json({ message: 'User not found' });
   }
-  if (!user.passwordHash) {
-    return res.status(400).json({
-      message: 'Password is not set for this Google account',
-      errors: { currentPassword: 'Password is not set for this Google account' },
-    });
-  }
 
-  const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
-  if (!isMatch) {
-    return res.status(400).json({
-      message: 'Current password is incorrect',
-      errors: { currentPassword: 'Current password is incorrect' },
-    });
+  const hadPassword = Boolean(user.passwordHash);
+  if (hadPassword) {
+    if (!currentPassword) {
+      return res.status(400).json({
+        message: 'Current password is required',
+        errors: { currentPassword: 'Current password is required' },
+      });
+    }
+    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isMatch) {
+      return res.status(400).json({
+        message: 'Current password is incorrect',
+        errors: { currentPassword: 'Current password is incorrect' },
+      });
+    }
   }
 
   user.passwordHash = await bcrypt.hash(newPassword, 10);
   await user.save();
 
-  res.json({ message: 'Password updated successfully' });
+  res.json({
+    message: hadPassword ? 'Password updated successfully' : 'Password set successfully',
+  });
 });
 
 const googleClient = new OAuth2Client(env.googleClientId);
@@ -171,6 +185,11 @@ export const googleAuth = asyncHandler(async (req, res) => {
 
   setTokenCookie(res, user._id);
   res.json({
-    user: { id: user._id, name: user.name, email: user.email },
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      hasPassword: Boolean(user.passwordHash),
+    },
   });
 });

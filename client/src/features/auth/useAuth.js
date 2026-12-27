@@ -72,8 +72,9 @@ export function useAuth() {
 
   const updatePasswordMutation = useMutation({
     mutationFn: authApi.updatePassword,
-    onSuccess: () => {
-      toast.success('Password updated');
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      toast.success(res?.message || 'Password updated');
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || 'Failed to update password');

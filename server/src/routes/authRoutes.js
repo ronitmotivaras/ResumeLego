@@ -33,7 +33,7 @@ const updateMeSchema = z.object({
 });
 
 const updatePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required'),
+  currentPassword: z.string().optional(),
   newPassword: passwordSchema,
 });
 

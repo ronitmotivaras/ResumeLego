@@ -82,9 +82,12 @@ export default function AccountPage() {
     );
   };
 
+  const hasPassword = user?.hasPassword !== false;
+
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
-    const curErr = !currentPassword ? 'Please enter your current password' : '';
+    const curErr =
+      hasPassword && !currentPassword ? 'Please enter your current password' : '';
     const newErr = !newPassword
       ? 'Please enter a new password'
       : validatePassword(newPassword);
@@ -100,7 +103,9 @@ export default function AccountPage() {
     if (curErr || newErr || confErr) return;
 
     try {
-      await updatePassword({ currentPassword, newPassword });
+      await updatePassword(
+        hasPassword ? { currentPassword, newPassword } : { newPassword }
+      );
       setCurrentPassword('');
       setCurrentPasswordError('');
       setNewPassword('');
@@ -173,18 +178,20 @@ export default function AccountPage() {
         className="bg-white rounded-xl border border-slate-200 p-6 space-y-4"
       >
         <h2 className="text-base font-semibold text-slate-900">
-          Change Password
+          {hasPassword ? 'Change Password' : 'Set Password'}
         </h2>
-        <PasswordInput
-          label="Current Password"
-          value={currentPassword}
-          error={currentPasswordError}
-          onChange={(e) => {
-            setCurrentPassword(e.target.value);
-            if (currentPasswordError) setCurrentPasswordError('');
-          }}
-          placeholder="Enter current password"
-        />
+        {hasPassword && (
+          <PasswordInput
+            label="Current Password"
+            value={currentPassword}
+            error={currentPasswordError}
+            onChange={(e) => {
+              setCurrentPassword(e.target.value);
+              if (currentPasswordError) setCurrentPasswordError('');
+            }}
+            placeholder="Enter current password"
+          />
+        )}
         <PasswordInput
           label="New Password"
           value={newPassword}
@@ -210,7 +217,13 @@ export default function AccountPage() {
         <div className="flex justify-end">
           <Button type="submit" disabled={isUpdatingPassword}>
             {isUpdatingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isUpdatingPassword ? 'Updating...' : 'Update Password'}
+            {isUpdatingPassword
+              ? hasPassword
+                ? 'Updating...'
+                : 'Setting...'
+              : hasPassword
+              ? 'Update Password'
+              : 'Set Password'}
           </Button>
         </div>
       </form>
