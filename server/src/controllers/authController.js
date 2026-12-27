@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User.js';
 import { env } from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -42,6 +43,9 @@ export const login = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email });
   if (!user) {
     return res.status(401).json({ message: 'Invalid email or password' });
+  }
+  if (!user.passwordHash) {
+    return res.status(401).json({ message: 'Please sign in with Google' });
   }
 
   const isMatch = await bcrypt.compare(password, user.passwordHash);
@@ -107,6 +111,12 @@ export const updatePassword = asyncHandler(async (req, res) => {
   if (!user) {
     return res.status(404).json({ message: 'User not found' });
   }
+  if (!user.passwordHash) {
+    return res.status(400).json({
+      message: 'Password is not set for this Google account',
+      errors: { currentPassword: 'Password is not set for this Google account' },
+    });
+  }
 
   const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
   if (!isMatch) {
@@ -120,4 +130,47 @@ export const updatePassword = asyncHandler(async (req, res) => {
   await user.save();
 
   res.json({ message: 'Password updated successfully' });
+});
+
+const googleClient = new OAuth2Client(env.googleClientId);
+
+export const googleAuth = asyncHandler(async (req, res) => {
+  if (!env.googleClientId) {
+    return res.status(500).json({ message: 'Google OAuth is not configured on the server' });
+  }
+
+  const { credential } = req.body;
+  let payload;
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: env.googleClientId,
+    });
+    payload = ticket.getPayload();
+  } catch {
+    return res.status(401).json({ message: 'Invalid Google token' });
+  }
+
+  const { sub: googleId, email, name } = payload || {};
+  if (!email) {
+    return res.status(400).json({ message: 'Google account has no email' });
+  }
+
+  let user = await User.findOne({ $or: [{ googleId }, { email: email.toLowerCase() }] });
+  if (!user) {
+    user = await User.create({
+      name: name || email.split('@')[0],
+      email: email.toLowerCase(),
+      googleId,
+    });
+    await createStartersForNewUser(user._id);
+  } else if (!user.googleId) {
+    user.googleId = googleId;
+    await user.save();
+  }
+
+  setTokenCookie(res, user._id);
+  res.json({
+    user: { id: user._id, name: user.name, email: user.email },
+  });
 });

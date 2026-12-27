@@ -7,6 +7,7 @@ import {
   getMe,
   updateMe,
   updatePassword,
+  googleAuth,
 } from '../controllers/authController.js';
 import { protect } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
@@ -36,8 +37,13 @@ const updatePasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 
+const googleAuthSchema = z.object({
+  credential: z.string().min(1, 'Google credential is required'),
+});
+
 router.post('/signup', validate(signupSchema), signup);
 router.post('/login', validate(loginSchema), login);
+router.post('/google', validate(googleAuthSchema), googleAuth);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
 router.put('/me', protect, validate(updateMeSchema), updateMe);

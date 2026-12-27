@@ -37,6 +37,18 @@ export function useAuth() {
     },
   });
 
+  const googleAuthMutation = useMutation({
+    mutationFn: authApi.googleAuth,
+    onSuccess: (res) => {
+      queryClient.setQueryData(['auth', 'me'], res);
+      toast.success('Signed in with Google!');
+      navigate('/');
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Google sign-in failed');
+    },
+  });
+
   const logoutMutation = useMutation({
     mutationFn: authApi.logout,
     onSuccess: () => {
@@ -75,6 +87,8 @@ export function useAuth() {
     isLoggingIn: loginMutation.isPending,
     signup: signupMutation.mutate,
     isSigningUp: signupMutation.isPending,
+    googleAuth: googleAuthMutation.mutate,
+    isGoogleAuthing: googleAuthMutation.isPending,
     logout: logoutMutation.mutate,
     updateMe: updateMeMutation.mutate,
     isUpdatingMe: updateMeMutation.isPending,
