@@ -26,7 +26,7 @@ Tailoring a resume for every job application shouldn't mean maintaining dozens o
 - **Trash & Recovery**
   - Soft-delete items safely and restore or permanently remove them anytime.
 - **Secure Authentication**
-  - User accounts with `bcryptjs` password hashing and JWTs stored in `httpOnly` cookies.
+  - User accounts with `bcryptjs` password hashing, JWTs stored in `httpOnly` cookies, and optional Google Sign-In / Sign-Up (`@react-oauth/google` + `google-auth-library`).
 
 ---
 
@@ -80,6 +80,7 @@ Update `server/.env` with your configuration:
 - `MONGO_URI` — Your MongoDB connection string
 - `JWT_SECRET` — A strong secret key for signing JWTs
 - `CLIENT_URL` — Frontend URL (e.g. `http://localhost:5173`)
+- `GOOGLE_CLIENT_ID` — *(Optional)* Google OAuth 2.0 Client ID for Google Sign-In/Sign-Up
 
 Start the backend development server:
 ```bash
@@ -95,4 +96,4 @@ cp .env.example .env
 npm run dev
 ```
 
-Update `client/.env` if needed (defaults to `VITE_API_URL=http://localhost:5000/api`), then open **[http://localhost:5173](http://localhost:5173)** in your browser.
+Update `client/.env` if needed (defaults to `VITE_API_URL=http://localhost:5000/api`, plus optional `VITE_GOOGLE_CLIENT_ID` for Google Sign-In/Sign-Up), then open **[http://localhost:5173](http://localhost:5173)** in your browser.
